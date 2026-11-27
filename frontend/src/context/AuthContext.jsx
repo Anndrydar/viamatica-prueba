@@ -35,16 +35,30 @@ export function AuthProvider({ children }) {
       .finally(() => setCargando(false));
   }, [cargarSesion, limpiar]);
 
-  // Cualquier 401 del API cierra la sesión local y muestra el motivo.
+  // Cualquier 401 del API cierra la sesión local y muestra el motivo del servidor.
   useEffect(() => {
-    const alExpirar = () => {
+    const alExpirar = (evento) => {
       limpiar();
-      setAviso('Tu sesión expiró o fue cerrada. Inicia sesión nuevamente.');
+      setAviso(evento.detail || 'Tu sesión expiró o fue cerrada. Inicia sesión nuevamente.');
     };
 
     window.addEventListener(SESION_EXPIRADA, alExpirar);
     return () => window.removeEventListener(SESION_EXPIRADA, alExpirar);
   }, [limpiar]);
+
+  // Cierre proactivo al llegar la hora de expiración, sin esperar otra solicitud.
+  useEffect(() => {
+    const expira = tokenStore.expiraEn();
+    if (!usuario || !expira) return undefined;
+
+    const restante = expira.getTime() - Date.now();
+    const id = setTimeout(() => {
+      limpiar();
+      setAviso('Tu sesión expiró por tiempo. Inicia sesión nuevamente.');
+    }, Math.max(0, restante));
+
+    return () => clearTimeout(id);
+  }, [usuario, limpiar]);
 
   const login = useCallback(async (credenciales) => {
     await authService.login(credenciales);

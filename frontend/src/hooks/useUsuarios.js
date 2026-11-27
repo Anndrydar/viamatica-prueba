@@ -5,6 +5,7 @@ import { useDebounce } from './useDebounce';
 const FILTROS_INICIALES = {
   buscar: '',
   estado: '',
+  rol: '',
   ordenar_por: 'id',
   direccion: 'desc',
   page: 1,
@@ -41,7 +42,7 @@ export function useUsuarios() {
 
     return () => controlador.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [buscar, filtros.estado, filtros.ordenar_por, filtros.direccion, filtros.page, filtros.per_page, version]);
+  }, [buscar, filtros.estado, filtros.rol, filtros.ordenar_por, filtros.direccion, filtros.page, filtros.per_page, version]);
 
   // Cualquier cambio de filtro vuelve a la primera página.
   const cambiarFiltro = useCallback((campo, valor) => {

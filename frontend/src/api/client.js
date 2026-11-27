@@ -1,10 +1,22 @@
 const TOKEN_KEY = 'vp_token';
+const EXPIRA_KEY = 'vp_expira';
 
 // sessionStorage: el token se descarta al cerrar la pestaña.
 export const tokenStore = {
   get: () => sessionStorage.getItem(TOKEN_KEY),
-  set: (token) => sessionStorage.setItem(TOKEN_KEY, token),
-  clear: () => sessionStorage.removeItem(TOKEN_KEY),
+  set: (token, expiraEn) => {
+    sessionStorage.setItem(TOKEN_KEY, token);
+    if (expiraEn) sessionStorage.setItem(EXPIRA_KEY, expiraEn);
+  },
+  // Laravel envía "YYYY-MM-DD HH:mm:ss" en UTC.
+  expiraEn: () => {
+    const valor = sessionStorage.getItem(EXPIRA_KEY);
+    return valor ? new Date(`${valor.replace(' ', 'T')}Z`) : null;
+  },
+  clear: () => {
+    sessionStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(EXPIRA_KEY);
+  },
 };
 
 export class ApiError extends Error {

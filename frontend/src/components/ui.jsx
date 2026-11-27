@@ -202,6 +202,11 @@ export function Pagination({ pagina, ultimaPagina, total, desde, hasta, onChange
 }
 
 export function PageHeader({ titulo, descripcion, acciones }) {
+  // Título de la pestaña por página (ayuda a lectores de pantalla y al historial).
+  useEffect(() => {
+    document.title = `${titulo} · Gestión de usuarios`;
+  }, [titulo]);
+
   return (
     <header className="page-header">
       <div>

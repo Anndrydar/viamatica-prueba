@@ -32,7 +32,7 @@ function desdeUsuario(usuario) {
  * onSubmit recibe solo los datos a enviar; los errores del servidor
  * (422) se muestran en el campo correspondiente.
  */
-export default function UsuarioForm({ usuario, onSubmit, onCancel }) {
+export default function UsuarioForm({ usuario, esPropio = false, onSubmit, onCancel }) {
   const crear = !usuario;
   const [form, setForm] = useState(() => desdeUsuario(usuario));
   const [errores, setErrores] = useState({});
@@ -55,7 +55,7 @@ export default function UsuarioForm({ usuario, onSubmit, onCancel }) {
 
     const datos = { ...form, fecha_nacimiento: form.fecha_nacimiento || null };
     if (!datos.password) delete datos.password;
-    if (crear) delete datos.estado;
+    if (crear || esPropio) delete datos.estado;
 
     setGuardando(true);
     try {
@@ -113,7 +113,7 @@ export default function UsuarioForm({ usuario, onSubmit, onCancel }) {
         <p className="form-grid__full muted small">
           El correo se genera automáticamente con la inicial del nombre, el primer apellido y la inicial del segundo.
         </p>
-      ) : (
+      ) : !esPropio && (
         <label className="switch form-grid__full">
           <input type="checkbox" name="estado" checked={form.estado} onChange={cambiar} />
           <span>Cuenta activa</span>

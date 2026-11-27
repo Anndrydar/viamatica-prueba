@@ -40,7 +40,7 @@ export default function Usuarios() {
   const [aviso, setAviso] = useState({ tipo: '', texto: '' });
 
   const usuarios = resultado?.data ?? [];
-  const hayFiltros = filtros.buscar || filtros.estado;
+  const hayFiltros = filtros.buscar || filtros.estado || filtros.rol;
 
   // Regla de negocio: un administrador no modifica a otro administrador.
   const editable = (u) => !u.es_administrador || u.id === actual.id;
@@ -116,6 +116,13 @@ export default function Usuarios() {
           <option value="activo">Activos</option>
           <option value="inactivo">Inactivos</option>
           <option value="bloqueado">Bloqueados</option>
+        </select>
+
+        <label htmlFor="rol" className="sr-only">Rol</label>
+        <select id="rol" value={filtros.rol} onChange={(e) => cambiarFiltro('rol', e.target.value)}>
+          <option value="">Todos los roles</option>
+          <option value="Usuario">Usuarios</option>
+          <option value="Administrador">Administradores</option>
         </select>
 
         <label htmlFor="por-pagina" className="sr-only">Filas por página</label>
@@ -233,6 +240,7 @@ export default function Usuarios() {
         <UsuarioForm
           key={formulario.usuario?.id ?? 'nuevo'}
           usuario={formulario.usuario}
+          esPropio={formulario.usuario?.id === actual.id}
           onSubmit={guardar}
           onCancel={() => setFormulario({ abierto: false, usuario: null })}
         />
