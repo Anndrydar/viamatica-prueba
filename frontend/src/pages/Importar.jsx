@@ -92,7 +92,7 @@ export default function Importar() {
           <p>
             {archivo ? <strong>{archivo.name}</strong> : 'Arrastra el archivo aquí o'}{' '}
             <button type="button" className="link" onClick={() => input.current?.click()}>
-              {archivo ? 'cambiar' : 'selecciónalo'}
+              <strong>{archivo ? 'cambiar' : 'selecciónalo'}</strong>
             </button>
           </p>
           <p className="muted small">

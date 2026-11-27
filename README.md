@@ -94,6 +94,35 @@ Hay 57 pruebas de integración que usan PostgreSQL real (`viamatica_prueba_test`
 
 Ejecutar una sola clase: `php artisan test --filter=PermisosTest`.
 
+### Prueba de concurrencia real
+
+PHPUnit ejecuta las solicitudes una tras otra, así que la concurrencia se verifica contra el servidor en ejecución con `scripts/probar_concurrencia.sh`. El script lanza N solicitudes **en paralelo**:
+
+1. **N registros con el mismo nombre** a la vez: todos deben recibir correos distintos (`jperezg`, `jperezg1`, …).
+2. **N logins del mismo usuario** a la vez: exactamente uno recibe `200` y el resto `409`.
+
+```bash
+# El servidor debe atender solicitudes en paralelo (php artisan serve sin workers atiende de a una)
+PHP_CLI_SERVER_WORKERS=8 php artisan serve
+
+# En otra terminal
+bash scripts/probar_concurrencia.sh http://localhost:8000/api 5
+```
+
+Salida esperada:
+```
+1) 5 registros simultaneos de 'Jose Perez Gomez'
+   Codigos HTTP:  5 201
+   Correos: jperezg1@mail.com jperezg2@mail.com jperezg3@mail.com jperezg4@mail.com jperezg5@mail.com
+   OK: 5 correos creados, todos distintos.
+
+2) 5 logins simultaneos del usuario Conc108211A
+   Codigos HTTP:  1 200  4 409
+   OK: solo un inicio de sesion fue aceptado; el resto recibio 409.
+```
+
+Para entender por qué funciona, ver [Seguridad y concurrencia](#7-seguridad-y-concurrencia): advisory lock más índice único para el correo, y `FOR UPDATE` más índice único parcial para la sesión.
+
 ## 5. Arquitectura
 
 Es **MVC con capa de servicios**. Se descartó DDD porque el dominio es pequeño (personas, usuarios, sesiones y roles): agregar agregados, repositorios e interfaces sumaría indirección sin aportar reglas que proteger.
