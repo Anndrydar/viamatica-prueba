@@ -4,7 +4,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Auth\AuthenticationException;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -59,9 +59,10 @@ return Application::configure(basePath: dirname(__DIR__))
             }
         });
 
-        $exceptions->render(function (QueryException $e, Request $request) {
-            // Violacion de unicidad (ej. carrera entre solicitudes concurrentes).
-            if ($request->is('api/*') && $e->getCode() === '23505') {
+        // Violacion de unicidad (ej. carrera entre solicitudes concurrentes).
+        // Laravel la detecta en PostgreSQL, MySQL y SQL Server por igual.
+        $exceptions->render(function (UniqueConstraintViolationException $e, Request $request) {
+            if ($request->is('api/*')) {
                 return response()->json(['message' => 'El registro ya existe.'], 409);
             }
         });
