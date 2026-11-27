@@ -250,7 +250,7 @@ export default function Usuarios() {
         abierto={Boolean(confirmacion)}
         titulo={confirmacion?.accion === 'eliminar' ? 'Eliminar usuario' : 'Desbloquear cuenta'}
         mensaje={confirmacion?.accion === 'eliminar'
-          ? `La cuenta de ${confirmacion?.usuario.username} se desactivará y sus sesiones se cerrarán.`
+          ? `${confirmacion?.usuario.username} se eliminará y dejará de aparecer en el listado. Sus sesiones se cerrarán. Si solo quieres impedir su acceso, usa Editar y desmarca "Cuenta activa".`
           : `${confirmacion?.usuario.username} podrá iniciar sesión nuevamente.`}
         textoConfirmar={confirmacion?.accion === 'eliminar' ? 'Eliminar' : 'Desbloquear'}
         peligro={confirmacion?.accion === 'eliminar'}
