@@ -33,6 +33,29 @@ class RecuperacionPasswordTest extends TestCase
         ]);
     }
 
+
+
+
+private function crearSesionActiva(User $usuario): string
+{
+    $token = $usuario->createToken('sesion-web')->plainTextToken;
+
+    DB::table('sesiones')->insert([
+        'usuario_id' => $usuario->id,
+        'token_hash' => hash('sha256', $token),
+        'ip' => '127.0.0.1',
+        'user_agent' => 'Prueba automatizada',
+        'iniciada_at' => now(),
+        'ultima_actividad_at' => now(),
+        'expira_at' => now()->addHours(8),
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    return $token;
+}
+
+
     public function test_solicitud_responde_correctamente_con_correo_no_registrado(): void
     {
         $response = $this->postJson('/api/recuperar-password', [
@@ -191,4 +214,77 @@ class RecuperacionPasswordTest extends TestCase
             Hash::check('Carlos#2026', $usuario->password)
         );
     }
+
+
+
+
+
+public function test_recuperar_contrasena_cierra_sesion_activa(): void
+{
+    $usuario = $this->crearUsuario();
+
+    $this->crearSesionActiva($usuario);
+
+    $this->postJson('/api/restablecer-password', [
+        'email' => $usuario->email,
+        'token' => $this->crearTokenRecuperacion($usuario),
+        'password' => 'NuevaClave#2026',
+        'password_confirmation' => 'NuevaClave#2026',
+    ])->assertOk();
+
+    $this->assertDatabaseHas('sesiones', [
+        'usuario_id' => $usuario->id,
+        'motivo_cierre' => 'RECUPERACION_PASSWORD',
+    ]);
+}
+
+public function test_recuperar_contrasena_revoca_tokens_anteriores(): void
+{
+    $usuario = $this->crearUsuario();
+
+    $tokenAnterior = $this->crearSesionActiva($usuario);
+
+    $this->postJson('/api/restablecer-password', [
+        'email' => $usuario->email,
+        'token' => $this->crearTokenRecuperacion($usuario),
+        'password' => 'NuevaClave#2026',
+        'password_confirmation' => 'NuevaClave#2026',
+    ])->assertOk();
+
+    $this->withToken($tokenAnterior)
+        ->getJson('/api/user')
+        ->assertUnauthorized();
+}
+
+public function test_usuario_puede_iniciar_sesion_con_nueva_contrasena(): void
+{
+    $usuario = $this->crearUsuario();
+
+    $this->postJson('/api/restablecer-password', [
+        'email' => $usuario->email,
+        'token' => $this->crearTokenRecuperacion($usuario),
+        'password' => 'NuevaClave#2026',
+        'password_confirmation' => 'NuevaClave#2026',
+    ])->assertOk();
+
+    $this->postJson('/api/login', [
+        'login' => $usuario->username,
+        'password' => 'NuevaClave#2026',
+    ])->assertOk();
+}
+
+private function crearTokenRecuperacion(User $usuario): string
+{
+    $token = Str::random(64);
+
+    DB::table('recuperaciones_password')->insert([
+        'usuario_id' => $usuario->id,
+        'token_hash' => hash('sha256', $token),
+        'expira_at' => now()->addMinutes(15),
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    return $token;
+}
 }
