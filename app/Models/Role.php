@@ -6,6 +6,9 @@ use Illuminate\Database\Eloquent\Model;
 
 class Role extends Model
 {
+    public const ADMINISTRADOR = 'Administrador';
+    public const USUARIO = 'Usuario';
+
     protected $table = 'roles';
 
     protected $fillable = [

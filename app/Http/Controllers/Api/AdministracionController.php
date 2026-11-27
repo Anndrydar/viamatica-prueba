@@ -4,48 +4,29 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\UsuarioService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 class AdministracionController extends Controller
 {
-    public function desbloquear(Request $request, User $usuario)
-    {
-        // Comprobar que quien solicita sea administrador.
-        if (!$request->user()->roles()->where('nombre', 'Administrador')->exists()) {
-            return response()->json([
-                'message' => 'No tienes permisos para realizar esta acción.'
-            ], 403);
-        }
+    public function __construct(
+        private UsuarioService $usuarioService
+    ) {}
 
-        if (!$usuario->bloqueado_at) {
+    public function desbloquear(Request $request, User $usuario): JsonResponse
+    {
+        Gate::authorize('desbloquear', $usuario);
+
+        if (!$this->usuarioService->desbloquear($usuario, $request->user())) {
             return response()->json([
-                'message' => 'La cuenta no está bloqueada.'
+                'message' => 'La cuenta no está bloqueada.',
             ], 422);
         }
 
-        DB::transaction(function () use ($usuario, $request) {
-
-            $usuario->intentos_fallidos = 0;
-            $usuario->bloqueado_at = null;
-            $usuario->save();
-
-            DB::table('auditorias')->insert([
-                'actor_usuario_id' => $request->user()->id,
-                'usuario_afectado_id' => $usuario->id,
-                'accion' => 'DESBLOQUEO_CUENTA',
-                'entidad' => 'usuarios',
-                'entidad_id' => (string) $usuario->id,
-                'resultado' => 'EXITOSO',
-                'descripcion' => 'Cuenta desbloqueada por un administrador.',
-                'ip' => $request->ip(),
-                'user_agent' => $request->userAgent(),
-                'created_at' => now(),
-            ]);
-        });
-
         return response()->json([
-            'message' => 'Cuenta desbloqueada correctamente.'
+            'message' => 'Cuenta desbloqueada correctamente.',
         ]);
     }
 }

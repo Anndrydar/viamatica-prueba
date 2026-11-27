@@ -53,4 +53,21 @@ class User extends Authenticatable
             'rol_id'
         );
     }
+
+    public function sesiones()
+    {
+        return $this->hasMany(Sesion::class, 'usuario_id');
+    }
+
+    /**
+     * Usa la relacion cargada si existe para evitar consultas repetidas.
+     */
+    public function esAdministrador(): bool
+    {
+        if ($this->relationLoaded('roles')) {
+            return $this->roles->contains('nombre', Role::ADMINISTRADOR);
+        }
+
+        return $this->roles()->where('nombre', Role::ADMINISTRADOR)->exists();
+    }
 }

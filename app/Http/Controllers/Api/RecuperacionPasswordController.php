@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\RestablecerPasswordRequest;
 use App\Services\RecuperacionPasswordService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -33,19 +34,9 @@ class RecuperacionPasswordController extends Controller
 
 
 
-public function restablecer(Request $request): JsonResponse
+public function restablecer(RestablecerPasswordRequest $request): JsonResponse
 {
-    $validated = $request->validate([
-        'email' => ['required', 'email'],
-        'token' => ['required', 'string'],
-        'password' => [
-            'required',
-            'string',
-            'min:8',
-            'regex:/^(?=.*[A-Z])(?=.*[^A-Za-z0-9\s])\S{8,}$/',
-            'confirmed',
-        ],
-    ]);
+    $validated = $request->validated();
 
     $this->recuperacionService->restablecer(
         $validated['email'],

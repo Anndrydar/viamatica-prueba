@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\LoginRequest;
 use App\Services\AuthService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class AuthController extends Controller
@@ -12,22 +14,14 @@ class AuthController extends Controller
         private AuthService $authService
     ) {}
 
-    public function login(Request $request)
+    public function login(LoginRequest $request): JsonResponse
     {
-        $validated = $request->validate([
-            'login' => ['required', 'string'],
-            'password' => ['required', 'string'],
-        ]);
+        $resultado = $this->authService->login($request, $request->validated());
 
-        $resultado = $this->authService->login($request, $validated);
-
-        return response()->json(
-            $resultado,
-            $resultado['status']
-        );
+        return response()->json($resultado, $resultado['status']);
     }
 
-    public function logout(Request $request)
+    public function logout(Request $request): JsonResponse
     {
         $this->authService->logout($request);
 

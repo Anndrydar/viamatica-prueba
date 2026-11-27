@@ -45,7 +45,8 @@ class RecuperacionPasswordService
 
             $nombre = $usuario->persona()->value('nombres') ?? 'Usuario';
 
-            $url = url('/restablecer-password') . '?' . http_build_query([
+            // El enlace apunta al frontend (React), que consume la API.
+            $url = rtrim(config('app.frontend_url'), '/') . '/restablecer-password?' . http_build_query([
                 'token' => $token,
                 'email' => $usuario->email,
             ]);

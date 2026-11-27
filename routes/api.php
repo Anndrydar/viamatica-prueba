@@ -1,53 +1,46 @@
-
 <?php
 
-use App\Http\Controllers\Api\RegistroController;
-use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\AdministracionController;
-use App\Http\Controllers\Api\UsuarioController;
+use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\ImportacionController;
+use App\Http\Controllers\Api\PerfilController;
 use App\Http\Controllers\Api\RecuperacionPasswordController;
-use Illuminate\Http\Request;
+use App\Http\Controllers\Api\RegistroController;
+use App\Http\Controllers\Api\UsuarioController;
 use Illuminate\Support\Facades\Route;
 
-// Consultar usuario autenticado
-Route::get('/user', function (Request $request) {
-    return $request->user();
-})->middleware(['auth:sanctum', 'sesion.activa']);
+// Rutas publicas (con limite de solicitudes)
+Route::post('/login', [AuthController::class, 'login'])
+    ->middleware('throttle:login');
 
-// Rutas publicas
-Route::post('/login', [AuthController::class, 'login']);
-Route::post('/registro', [RegistroController::class, 'store']);
-Route::post('/recuperar-password', 
-[RecuperacionPasswordController::class, 'solicitar']);
-Route::post('/restablecer-password', [
-    RecuperacionPasswordController::class,
-    'restablecer'
-]);
+Route::post('/registro', [RegistroController::class, 'store'])
+    ->middleware('throttle:10,1')
+    ->name('registro');
 
-// Rutas protegidas para cualquier usuario autenticado
-Route::middleware('auth:sanctum', 'sesion.activa')->group(function () {
+Route::middleware('throttle:recuperacion')->group(function () {
+    Route::post('/recuperar-password', [RecuperacionPasswordController::class, 'solicitar']);
+    Route::post('/restablecer-password', [RecuperacionPasswordController::class, 'restablecer']);
+});
+
+// Rutas autenticadas: la autorizacion fina se resuelve con UsuarioPolicy.
+Route::middleware(['auth:sanctum', 'sesion.activa'])->group(function () {
 
     Route::post('/logout', [AuthController::class, 'logout']);
 
-    Route::post(
-        '/usuarios/{usuario}/desbloquear',
-        [AdministracionController::class, 'desbloquear']
-    );
+    // Bienvenida (todos los roles) y menu segun rol.
+    Route::get('/user', [PerfilController::class, 'show']);
+    Route::get('/perfil', [PerfilController::class, 'show']);
+    Route::get('/menu', [PerfilController::class, 'menu']);
 
-});
+    Route::post('/usuarios/importar', [ImportacionController::class, 'store'])
+        ->middleware('throttle:5,1');
 
-// Rutas exclusivas para administradores
-Route::middleware(['auth:sanctum', 'sesion.activa' 
-, 'admin'])->group(function () {
+    Route::apiResource('usuarios', UsuarioController::class)
+        ->parameters(['usuarios' => 'usuario']);
 
-    Route::get('/usuarios', [UsuarioController::class, 'index']);
+    Route::post('/usuarios/{usuario}/desbloquear', [AdministracionController::class, 'desbloquear']);
 
-    Route::post('/usuarios', [UsuarioController::class, 'store']);
-
-    Route::get('/usuarios/{usuario}', [UsuarioController::class, 'show']);
-
-    Route::put('/usuarios/{usuario}', [UsuarioController::class, 'update']);
-
-    Route::delete('/usuarios/{usuario}', [UsuarioController::class, 'destroy']);
-
+    // Indicadores calculados en el servidor (solo administrador).
+    Route::get('/dashboard', DashboardController::class)->middleware('admin');
 });

@@ -12,7 +12,7 @@ class EnsureAdministrator
     {
         $usuario = $request->user();
 
-        if (!$usuario || !$usuario->roles()->where('nombre', 'Administrador')->exists()) {
+        if (!$usuario || !$usuario->esAdministrador()) {
             return response()->json([
                 'message' => 'No tienes permisos para realizar esta operacion.',
             ], 403);
