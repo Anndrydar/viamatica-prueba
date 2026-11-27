@@ -1,0 +1,79 @@
+import { useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { Alert, Button, Field, PasswordField } from '../components/ui';
+
+export default function Login() {
+  const { login, aviso, limpiarAviso } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [form, setForm] = useState({ login: '', password: '' });
+  const [errores, setErrores] = useState({});
+  const [error, setError] = useState('');
+  const [enviando, setEnviando] = useState(false);
+
+  const cambiar = (e) => {
+    setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
+    setErrores((er) => ({ ...er, [e.target.name]: undefined }));
+  };
+
+  const enviar = async (e) => {
+    e.preventDefault();
+    setError('');
+    limpiarAviso();
+
+    const nuevos = {};
+    if (!form.login.trim()) nuevos.login = 'Ingresa tu usuario o correo.';
+    if (!form.password) nuevos.password = 'Ingresa tu contraseña.';
+    setErrores(nuevos);
+    if (Object.keys(nuevos).length) return;
+
+    setEnviando(true);
+    try {
+      await login({ login: form.login.trim(), password: form.password });
+      navigate(location.state?.desde ?? '/bienvenida', { replace: true });
+    } catch (err) {
+      // 401 credenciales, 409 sesión activa, 423 bloqueada, 429 demasiados intentos.
+      setError(err.message);
+      setForm((f) => ({ ...f, password: '' }));
+    } finally {
+      setEnviando(false);
+    }
+  };
+
+  return (
+    <main className="auth">
+      <section className="auth__card" aria-labelledby="titulo-login">
+        <h1 id="titulo-login">Iniciar sesión</h1>
+        <p className="muted">Ingresa con tu usuario o correo.</p>
+
+        <Alert tipo="warning">{aviso}</Alert>
+        <Alert tipo="error">{error}</Alert>
+
+        <form onSubmit={enviar} noValidate className="stack">
+          <Field
+            label="Usuario o correo"
+            name="login"
+            autoComplete="username"
+            value={form.login}
+            onChange={cambiar}
+            error={errores.login}
+            autoFocus
+          />
+          <PasswordField
+            name="password"
+            autoComplete="current-password"
+            value={form.password}
+            onChange={cambiar}
+            error={errores.password}
+          />
+          <Button type="submit" loading={enviando} className="btn btn--primary btn--block">
+            Ingresar
+          </Button>
+        </form>
+
+        <Link to="/recuperar-password" className="link auth__link">¿Olvidaste tu contraseña?</Link>
+      </section>
+    </main>
+  );
+}

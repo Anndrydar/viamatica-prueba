@@ -1,0 +1,81 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { SESION_EXPIRADA, tokenStore } from '../api/client';
+import { authService } from '../services/authService';
+import { perfilService } from '../services/perfilService';
+
+const AuthContext = createContext(null);
+
+export function AuthProvider({ children }) {
+  const [usuario, setUsuario] = useState(null);
+  const [perfil, setPerfil] = useState(null);
+  const [menu, setMenu] = useState([]);
+  const [cargando, setCargando] = useState(Boolean(tokenStore.get()));
+  const [aviso, setAviso] = useState('');
+
+  const limpiar = useCallback(() => {
+    tokenStore.clear();
+    setUsuario(null);
+    setPerfil(null);
+    setMenu([]);
+  }, []);
+
+  const cargarSesion = useCallback(async () => {
+    const [datosPerfil, opciones] = await Promise.all([perfilService.obtener(), perfilService.menu()]);
+    setPerfil(datosPerfil);
+    setUsuario(datosPerfil.usuario);
+    setMenu(opciones);
+  }, []);
+
+  // Restaurar sesión al recargar la página.
+  useEffect(() => {
+    if (!tokenStore.get()) return;
+
+    cargarSesion()
+      .catch(limpiar)
+      .finally(() => setCargando(false));
+  }, [cargarSesion, limpiar]);
+
+  // Cualquier 401 del API cierra la sesión local y muestra el motivo.
+  useEffect(() => {
+    const alExpirar = () => {
+      limpiar();
+      setAviso('Tu sesión expiró o fue cerrada. Inicia sesión nuevamente.');
+    };
+
+    window.addEventListener(SESION_EXPIRADA, alExpirar);
+    return () => window.removeEventListener(SESION_EXPIRADA, alExpirar);
+  }, [limpiar]);
+
+  const login = useCallback(async (credenciales) => {
+    await authService.login(credenciales);
+    setAviso('');
+    await cargarSesion();
+  }, [cargarSesion]);
+
+  const logout = useCallback(async () => {
+    try {
+      await authService.logout();
+    } finally {
+      limpiar();
+    }
+  }, [limpiar]);
+
+  const valor = useMemo(() => ({
+    usuario,
+    perfil,
+    menu,
+    cargando,
+    aviso,
+    esAdmin: Boolean(usuario?.es_administrador),
+    login,
+    logout,
+    recargarPerfil: cargarSesion,
+    limpiarAviso: () => setAviso(''),
+  }), [usuario, perfil, menu, cargando, aviso, login, logout, cargarSesion]);
+
+  return <AuthContext.Provider value={valor}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth() {
+  return useContext(AuthContext);
+}
