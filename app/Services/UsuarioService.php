@@ -7,61 +7,71 @@ use App\Models\Persona;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
+use App\Services\GeneradorCorreoService;
 
 class UsuarioService
 {
-    public function listar(array $filtros)
-    {
-        return User::with(['persona', 'roles'])
-            ->when(!empty($filtros['buscar']), function ($query) use ($filtros) {
-                $buscar = $filtros['buscar'];
+   
+public function listar(array $filtros)
+{
+    $ordenarPor = $filtros['ordenar_por'] ?? 'id';
+    $direccion = $filtros['direccion'] ?? 'desc';
+    $porPagina = $filtros['per_page'] ?? 10;
 
-                $query->where(function ($q) use ($buscar) {
-                    $q->where('username', 'ILIKE', "%{$buscar}%")
-                        ->orWhere('email', 'ILIKE', "%{$buscar}%")
-                        ->orWhereHas('persona', function ($persona) use ($buscar) {
-                            $persona->where('nombres', 'ILIKE', "%{$buscar}%")
-                                ->orWhere('apellidos', 'ILIKE', "%{$buscar}%")
-                                ->orWhere('identificacion', 'ILIKE', "%{$buscar}%");
-                        });
-                });
-            })
-            ->orderBy('id', 'desc')
-            ->paginate($filtros['per_page'] ?? 10);
-    }
+    return User::with(['persona', 'roles'])
+        ->when(!empty($filtros['buscar']), function ($query) use ($filtros) {
+            $buscar = $filtros['buscar'];
+
+            $query->where(function ($q) use ($buscar) {
+                $q->where('username', 'ILIKE', "%{$buscar}%")
+                    ->orWhere('email', 'ILIKE', "%{$buscar}%")
+                    ->orWhereHas('persona', function ($persona) use ($buscar) {
+                        $persona->where('nombres', 'ILIKE', "%{$buscar}%")
+                            ->orWhere('apellidos', 'ILIKE', "%{$buscar}%")
+                            ->orWhere('identificacion', 'ILIKE', "%{$buscar}%");
+                    });
+            });
+        })
+        ->orderBy($ordenarPor, $direccion)
+        ->orderBy('id', 'desc')
+        ->paginate($porPagina);
+}
+
 
     public function consultar(User $usuario): User
     {
         return $usuario->load(['persona', 'roles']);
     }
 
-    public function crear(array $datos): User
-    {
-        return DB::transaction(function () use ($datos) {
+    public function crear(
+    array $datos,
+    GeneradorCorreoService $generadorCorreo
+): User {
+    return DB::transaction(function () use ($datos, $generadorCorreo) {
 
-            $persona = Persona::create([
-                'nombres' => $datos['nombres'],
-                'apellidos' => $datos['apellidos'],
-                'identificacion' => $datos['identificacion'],
-                'fecha_nacimiento' => $datos['fecha_nacimiento'] ?? null,
-            ]);
+        $email = $generadorCorreo->generar(
+            $datos['nombres'],
+            $datos['apellidos']
+        );
 
-            $email = $this->generarCorreo(
-                $datos['nombres'],
-                $datos['apellidos']
-            );
+        $persona = Persona::create([
+            'nombres' => $datos['nombres'],
+            'apellidos' => $datos['apellidos'],
+            'identificacion' => $datos['identificacion'],
+            'fecha_nacimiento' => $datos['fecha_nacimiento'] ?? null,
+        ]);
 
-            $usuario = User::create([
-                'persona_id' => $persona->id,
-                'username' => $datos['username'],
-                'email' => $email,
-                'password' => $datos['password'],
-                'estado' => true,
-            ]);
+        $usuario = User::create([
+            'persona_id' => $persona->id,
+            'username' => $datos['username'],
+            'email' => $email,
+            'password' => $datos['password'],
+            'estado' => true,
+        ]);
 
-            return $usuario->load(['persona', 'roles']);
-        });
-    }
+        return $usuario->load(['persona', 'roles']);
+    });
+}
 
     public function actualizar(User $usuario, array $datos): User
     {

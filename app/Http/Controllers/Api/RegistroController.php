@@ -9,10 +9,14 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use App\Services\GeneradorCorreoService;
 
 class RegistroController extends Controller
 {
-    public function store(Request $request)
+    public function store(
+    Request $request,
+    GeneradorCorreoService $generadorCorreo
+)
     {
         $validated = $request->validate([
             'nombres' => ['required', 'string', 'max:150'],
@@ -59,58 +63,31 @@ class RegistroController extends Controller
         $nombres = trim($validated['nombres']);
         $apellidos = trim($validated['apellidos']);
 
-        // Generar la base del correo electronico
-        $partesNombres = preg_split('/\s+/', $nombres);
-        $partesApellidos = preg_split('/\s+/', $apellidos);
+        
 
-        $inicialNombre = mb_substr($partesNombres[0], 0, 1);
-
-        $primerApellido = $partesApellidos[0];
-
-        $inicialSegundoApellido = count($partesApellidos) > 1
-            ? mb_substr(end($partesApellidos), 0, 1)
-            : '';
-
-        $baseEmail = Str::lower(
-            Str::ascii($inicialNombre . $primerApellido . $inicialSegundoApellido)
-        );
-
-        // Evitar correos duplicados incluso ante registros simultaneos
         $usuario = DB::transaction(function () use (
-            $validated,
-            $nombres,
-            $apellidos,
-            $baseEmail
-        ) {
-            // Serializa la generacion de correos con la misma base en PostgreSQL
-            DB::select(
-                'SELECT pg_advisory_xact_lock(hashtext(?))',
-                [$baseEmail]
-            );
+    $validated,
+    $nombres,
+    $apellidos,
+    $generadorCorreo
+) {
+    $email = $generadorCorreo->generar($nombres, $apellidos);
 
-            $email = $baseEmail . '@mail.com';
-            $contador = 1;
+    $persona = Persona::create([
+        'nombres' => $nombres,
+        'apellidos' => $apellidos,
+        'identificacion' => $validated['identificacion'],
+        'fecha_nacimiento' => $validated['fecha_nacimiento'] ?? null,
+    ]);
 
-            while (User::where('email', $email)->exists()) {
-                $email = $baseEmail . $contador . '@mail.com';
-                $contador++;
-            }
-
-            $persona = Persona::create([
-                'nombres' => $nombres,
-                'apellidos' => $apellidos,
-                'identificacion' => $validated['identificacion'],
-                'fecha_nacimiento' => $validated['fecha_nacimiento'] ?? null,
-            ]);
-
-            return User::create([
-                'persona_id' => $persona->id,
-                'username' => $validated['username'],
-                'email' => $email,
-                'password' => $validated['password'],
-                'estado' => true,
-            ]);
-        });
+    return User::create([
+        'persona_id' => $persona->id,
+        'username' => $validated['username'],
+        'email' => $email,
+        'password' => $validated['password'],
+        'estado' => true,
+    ]);
+});
 
         return response()->json([
             'message' => 'Persona y usuario registrados correctamente.',

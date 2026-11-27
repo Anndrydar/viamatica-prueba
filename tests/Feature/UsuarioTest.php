@@ -282,4 +282,77 @@ private function autenticar(User $usuario): static
             'deleted_at' => null,
         ]);
     }
+
+
+
+public function test_administrador_puede_ordenar_usuarios_por_username_ascendente(): void
+{
+    $administrador = $this->crearAdministrador();
+
+    $this->crearUsuario('Zebra2026X', '0911111111');
+    $this->crearUsuario('Alfa2026X', '0922222222');
+    $this->crearUsuario('Beta2026X', '0933333333');
+
+    $response = $this->autenticar($administrador)
+        ->getJson('/api/usuarios?ordenar_por=username&direccion=asc');
+
+    $response->assertOk();
+
+    $usuarios = $response->json('data');
+
+    $nombres = array_column($usuarios, 'username');
+
+    $ordenados = $nombres;
+    sort($ordenados, SORT_STRING);
+
+    $this->assertSame($ordenados, $nombres);
+}
+
+public function test_administrador_puede_ordenar_usuarios_por_email_descendente(): void
+{
+    $administrador = $this->crearAdministrador();
+
+    $this->crearUsuario('Alfa2026X', '0911111111');
+    $this->crearUsuario('Beta2026X', '0922222222');
+    $this->crearUsuario('Zebra2026X', '0933333333');
+
+    $response = $this->autenticar($administrador)
+        ->getJson('/api/usuarios?ordenar_por=email&direccion=desc');
+
+    $response->assertOk();
+
+    $usuarios = $response->json('data');
+
+    $correos = array_column($usuarios, 'email');
+
+    $ordenados = $correos;
+    rsort($ordenados, SORT_STRING);
+
+    $this->assertSame($ordenados, $correos);
+}
+
+public function test_no_permite_ordenar_por_columna_no_autorizada(): void
+{
+    $administrador = $this->crearAdministrador();
+
+    $response = $this->autenticar($administrador)
+        ->getJson('/api/usuarios?ordenar_por=password&direccion=asc');
+
+    $response->assertUnprocessable()
+        ->assertJsonValidationErrors(['ordenar_por']);
+}
+
+public function test_no_permite_direccion_de_ordenamiento_invalida(): void
+{
+    $administrador = $this->crearAdministrador();
+
+    $response = $this->autenticar($administrador)
+        ->getJson('/api/usuarios?ordenar_por=username&direccion=incorrecta');
+
+    $response->assertUnprocessable()
+        ->assertJsonValidationErrors(['direccion']);
+}
+
+
+
 }
