@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Http\Requests\StoreUsuarioRequest;
 use App\Models\Persona;
 use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Throwable;
@@ -78,6 +79,14 @@ class ImportacionUsuariosService
             try {
                 $usuario = $this->usuarioService->crear($validador->validated(), $actor);
                 $resultado[] = $base + ['estado' => 'CREADO', 'email' => $usuario->email, 'mensajes' => []];
+            } catch (UniqueConstraintViolationException) {
+                // Carrera con otra carga simultanea: la verificacion previa no
+                // vio el registro, pero el indice unico lo rechazo. No es un
+                // error: el registro ya existe (idempotencia garantizada por la BD).
+                $resultado[] = $base + [
+                    'estado' => 'DUPLICADO',
+                    'mensajes' => ['Otra carga simultánea ya registró esta identificación o username.'],
+                ];
             } catch (Throwable $e) {
                 report($e);
                 $resultado[] = $base + ['estado' => 'ERROR', 'mensajes' => ['No se pudo guardar la fila.']];

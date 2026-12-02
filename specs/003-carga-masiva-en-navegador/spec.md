@@ -72,3 +72,4 @@ Respuesta 200:
 - **Backend:** `ImportacionTest` (CA-3 a CA-7, más "no acepta archivos" y "lote vacío").
 - **Frontend:** `csv.test.js` y `importacion.test.js` (19 pruebas; CA-1, CA-2 y los casos de RF-2).
 - **Punta a punta:** `docs/usuarios_demo.csv` interpretado con el código del navegador. Se enviaron solo las 4 filas válidas; el servidor creó 3 y detectó 1 ya existente (CA-5). Un segundo envío no creó ninguna (CA-4).
+- **Concurrencia (revisión posterior):** el mismo lote enviado por 3 administradores a la vez crea exactamente 3 cuentas, sin duplicados. Se detectó que quien perdía la carrera veía "No se pudo guardar la fila" y se escribía un error en el log. Se corrigió: la violación del índice único (`UniqueConstraintViolationException`) se reporta como `DUPLICADO` ("Otra carga simultánea ya registró…"). Prueba: `test_una_carrera_con_otra_carga_se_reporta_como_duplicado_y_no_como_error`.

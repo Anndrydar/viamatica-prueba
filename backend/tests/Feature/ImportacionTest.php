@@ -121,6 +121,29 @@ class ImportacionTest extends TestCase
             ->assertJsonValidationErrors(['filas']);
     }
 
+    public function test_una_carrera_con_otra_carga_se_reporta_como_duplicado_y_no_como_error(): void
+    {
+        $admin = $this->nuevoAdmin();
+
+        // Simula que otra importación simultánea insertó el registro justo
+        // después de la verificación previa: el índice único lo rechaza.
+        $this->mock(\App\Services\UsuarioService::class)
+            ->shouldReceive('crear')
+            ->andThrow(new \Illuminate\Database\UniqueConstraintViolationException(
+                'pgsql', 'insert into usuarios ...', [], new \Exception('duplicate key')
+            ));
+
+        $fila = $this->comoUsuario($admin)
+            ->postJson('/api/usuarios/importar', ['filas' => [$this->fila(2)]])
+            ->assertOk()
+            ->assertJsonPath('data.resumen.duplicados', 1)
+            ->assertJsonPath('data.resumen.errores', 0)
+            ->json('data.filas.0');
+
+        $this->assertSame('DUPLICADO', $fila['estado']);
+        $this->assertStringContainsString('carga simultánea', $fila['mensajes'][0]);
+    }
+
     public function test_un_lote_vacio_se_rechaza(): void
     {
         $admin = $this->nuevoAdmin();
