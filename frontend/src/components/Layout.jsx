@@ -4,10 +4,12 @@ import { useAuth } from '../context/AuthContext';
 import { iniciales, nombreCompleto } from '../utils/formato';
 import AvisoInactividad from './AvisoInactividad';
 import Icon from './Icon';
+import { ConfirmDialog } from './ui';
 
 export default function Layout() {
   const { usuario, menu, logout } = useAuth();
   const [abierto, setAbierto] = useState(false);
+  const [confirmarSalida, setConfirmarSalida] = useState(false);
   const [saliendo, setSaliendo] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
@@ -15,13 +17,24 @@ export default function Layout() {
   // Cerrar el menú móvil al navegar.
   useEffect(() => setAbierto(false), [location.pathname]);
 
+  // Spec 001: solo se sale tras confirmar en el diálogo.
   const salir = async () => {
+    if (saliendo) return; // RF-5: un solo cierre aunque se pulse dos veces
     setSaliendo(true);
-    try {
-      await logout();
-    } finally {
-      navigate('/login', { replace: true });
-    }
+
+    const confirmado = await logout();
+
+    navigate('/login', {
+      replace: true,
+      state: {
+        avisoSalida: confirmado
+          ? { tipo: 'success', texto: 'Cerraste sesión correctamente.' }
+          : {
+            tipo: 'warning',
+            texto: 'Cerraste sesión en este equipo. No pudimos confirmarlo con el servidor; la sesión se cerrará sola por inactividad.',
+          },
+      },
+    });
   };
 
   return (
@@ -68,24 +81,30 @@ export default function Layout() {
           </ul>
         </nav>
 
-        <div className="sidebar__user">
-          <span className="avatar" aria-hidden="true">{iniciales(usuario)}</span>
-          <div className="sidebar__user-info">
-            <strong>{nombreCompleto(usuario)}</strong>
-            <span>{usuario?.roles?.join(', ')}</span>
+        <div className="sidebar__footer">
+          <div className="sidebar__user">
+            <span className="avatar" aria-hidden="true">{iniciales(usuario)}</span>
+            <div className="sidebar__user-info">
+              <strong>{nombreCompleto(usuario)}</strong>
+              <span>{usuario?.roles?.join(', ')}</span>
+            </div>
           </div>
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={salir}
-            disabled={saliendo}
-            aria-label="Cerrar sesión"
-            title="Cerrar sesión"
-          >
-            <Icon name="logout" />
+          <button type="button" className="btn btn--ghost btn--block btn--logout" onClick={() => setConfirmarSalida(true)}>
+            <Icon name="logout" size={16} />
+            <span>Cerrar sesión</span>
           </button>
         </div>
       </aside>
+
+      <ConfirmDialog
+        abierto={confirmarSalida}
+        titulo="¿Cerrar sesión?"
+        mensaje="Saldrás del sistema en este navegador. Para volver a entrar necesitarás tu usuario y contraseña."
+        textoConfirmar="Cerrar sesión"
+        cargando={saliendo}
+        onConfirm={salir}
+        onClose={() => !saliendo && setConfirmarSalida(false)}
+      />
 
       {abierto && <div className="backdrop" onClick={() => setAbierto(false)} aria-hidden="true" />}
 

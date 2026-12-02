@@ -73,6 +73,10 @@ export default function Login() {
         <h1 id="titulo-login">Iniciar sesión</h1>
         <p className="muted">Ingresa con tu usuario o correo.</p>
 
+        {/* Spec 001: confirmación de la salida voluntaria. */}
+        {!aviso && !error && location.state?.avisoSalida && (
+          <Alert tipo={location.state.avisoSalida.tipo}>{location.state.avisoSalida.texto}</Alert>
+        )}
         <Alert tipo="warning">{aviso}</Alert>
         <Alert tipo="error">{error}</Alert>
 

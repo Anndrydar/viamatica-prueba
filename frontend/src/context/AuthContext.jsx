@@ -87,9 +87,22 @@ export function AuthProvider({ children }) {
     await cargarSesion();
   }, [cargarSesion]);
 
+  /**
+   * Spec 001 (RF-3, RF-4): siempre limpia la sesión local, aunque el servidor
+   * no responda. Devuelve true si el servidor confirmó el cierre.
+   * Un 401 significa que la sesión ya estaba cerrada: también cuenta como éxito.
+   */
   const logout = useCallback(async () => {
     try {
       await authService.logout();
+      return true;
+    } catch (error) {
+      if (error?.status === 401) {
+        // El cliente ya avisó "sesión expirada"; aquí el cierre fue voluntario.
+        setAviso('');
+        return true;
+      }
+      return false;
     } finally {
       limpiar();
     }
