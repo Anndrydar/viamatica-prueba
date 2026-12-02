@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Models\User;
+use App\Support\VigenciaSesion;
+use Illuminate\Support\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -110,40 +112,49 @@ class AuthService
                 ->lockForUpdate()
                 ->first();
 
-            // Cerrar sesión expirada.
-            if ($sesionActiva && now()->greaterThanOrEqualTo($sesionActiva->expira_at)) {
-
-                DB::table('sesiones')
-                    ->where('id', $sesionActiva->id)
-                    ->update([
-                        'cerrada_at' => now(),
-                        'motivo_cierre' => 'EXPIRADA',
-                    ]);
-
-                $user->tokens()
-                    ->where('token', $sesionActiva->token_hash)
-                    ->delete();
-
+            // Una sesión vencida o inactiva ya no cuenta como activa: se cierra
+            // aquí para que una pestaña cerrada no bloquee el acceso (spec 005).
+            if ($sesionActiva && ($motivo = VigenciaSesion::motivoCierre($sesionActiva))) {
+                $this->cerrarSesion($user, $sesionActiva, $motivo);
                 $sesionActiva = null;
             }
 
-            // Rechazar un segundo inicio de sesión.
             if ($sesionActiva) {
+                // La contraseña ya fue verificada: el titular puede cerrar la otra
+                // sesión y entrar aquí. Sigue existiendo una sola sesión activa.
+                if (!empty($validated['cerrar_sesion_anterior'])) {
+                    $this->cerrarSesion($user, $sesionActiva, 'REEMPLAZADA');
 
-                $this->registrarAuditoria(
-                    null,
-                    $user->id,
-                    'LOGIN_RECHAZADO',
-                    'sesiones',
-                    'SESION_ACTIVA',
-                    'El usuario ya tiene una sesión activa',
-                    $request
-                );
+                    $this->registrarAuditoria(
+                        $user->id,
+                        $user->id,
+                        'SESION_REEMPLAZADA',
+                        'sesiones',
+                        'EXITOSO',
+                        'El titular cerró su sesión anterior para ingresar desde otro lugar.',
+                        $request
+                    );
+                } else {
+                    $this->registrarAuditoria(
+                        null,
+                        $user->id,
+                        'LOGIN_RECHAZADO',
+                        'sesiones',
+                        'SESION_ACTIVA',
+                        'El usuario ya tiene una sesión activa',
+                        $request
+                    );
 
-                return [
-                    'status' => 409,
-                    'message' => 'Ya existe una sesión activa para este usuario.',
-                ];
+                    // Solo se informa porque la contraseña es correcta (no filtra datos).
+                    return [
+                        'status' => 409,
+                        'message' => 'Ya existe una sesión activa para este usuario.',
+                        'puede_reemplazar' => true,
+                        'sesion_activa' => [
+                            'iniciada_at' => Carbon::parse($sesionActiva->iniciada_at)->toIso8601String(),
+                        ],
+                    ];
+                }
             }
 
             // Login correcto.
@@ -157,7 +168,7 @@ class AuthService
             // Guardar únicamente el hash del token.
             $tokenHash = $token->accessToken->token;
 
-            $expiracion = now()->addHours(8);
+            $expiracion = now()->addHours(VigenciaSesion::horasDuracion());
 
             // Registrar sesión.
             DB::table('sesiones')->insert([
@@ -194,6 +205,7 @@ class AuthService
                     'token' => $token->plainTextToken,
                     'token_type' => 'Bearer',
                     'expires_at' => $expiracion->toDateTimeString(),
+                    'inactividad_minutos' => VigenciaSesion::minutosInactividad(),
                 ],
             ];
         });
@@ -230,6 +242,23 @@ class AuthService
                 $request
             );
         });
+    }
+
+    /**
+     * Cierra una sesión y revoca su token. Debe llamarse dentro de la transacción.
+     */
+    private function cerrarSesion(User $user, object $sesion, string $motivo): void
+    {
+        DB::table('sesiones')
+            ->where('id', $sesion->id)
+            ->update([
+                'cerrada_at' => now(),
+                'motivo_cierre' => $motivo,
+            ]);
+
+        $user->tokens()
+            ->where('token', $sesion->token_hash)
+            ->delete();
     }
 
     private function registrarAuditoria(

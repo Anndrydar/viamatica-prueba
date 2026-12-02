@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\VigenciaSesion;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -21,7 +22,8 @@ class VerificarSesionActiva
             ], 401);
         }
 
-        $sesionValida = DB::transaction(function () use ($user, $tokenActual) {
+        // null = sesión vigente; texto = motivo por el que se rechaza.
+        $motivoRechazo = DB::transaction(function () use ($user, $tokenActual) {
 
             $sesion = DB::table('sesiones')
                 ->where('usuario_id', $user->id)
@@ -30,41 +32,41 @@ class VerificarSesionActiva
                 ->lockForUpdate()
                 ->first();
 
-            // No existe una sesión activa asociada al token.
+            // No existe una sesión activa asociada al token (cerrada o reemplazada).
             if (!$sesion) {
                 $tokenActual->delete();
 
-                return false;
+                return 'NO_VALIDA';
             }
 
-            // La sesión ya expiró.
-            if (now()->greaterThanOrEqualTo($sesion->expira_at)) {
-
+            // Expiración absoluta o por inactividad (misma regla que el login).
+            if ($motivo = VigenciaSesion::motivoCierre($sesion)) {
                 DB::table('sesiones')
                     ->where('id', $sesion->id)
                     ->update([
                         'cerrada_at' => now(),
-                        'motivo_cierre' => 'EXPIRADA',
+                        'motivo_cierre' => $motivo,
                     ]);
 
                 $tokenActual->delete();
 
-                return false;
+                return $motivo;
             }
 
-            // La sesión continúa vigente.
+            // La sesión continúa vigente: se renueva la actividad.
             DB::table('sesiones')
                 ->where('id', $sesion->id)
                 ->update([
                     'ultima_actividad_at' => now(),
                 ]);
 
-            return true;
+            return null;
         });
 
-        if (!$sesionValida) {
+        if ($motivoRechazo !== null) {
             return response()->json([
-                'message' => 'La sesión ha expirado o ya no es válida. Inicie sesión nuevamente.',
+                'message' => VigenciaSesion::mensaje($motivoRechazo),
+                'motivo' => $motivoRechazo,
             ], 401);
         }
 

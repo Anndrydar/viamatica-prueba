@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { SESION_EXPIRADA, tokenStore } from '../api/client';
+import { SESION_EXPIRADA, TOKEN_KEY, tokenStore } from '../api/client';
 import { authService } from '../services/authService';
 import { perfilService } from '../services/perfilService';
 
@@ -21,10 +21,31 @@ export function AuthProvider({ children }) {
 
   const cargarSesion = useCallback(async () => {
     const [datosPerfil, opciones] = await Promise.all([perfilService.obtener(), perfilService.menu()]);
+    // El servidor informa cuándo vence la sesión y su tiempo de inactividad.
+    tokenStore.setVigencia(datosPerfil.sesion ?? {});
     setPerfil(datosPerfil);
     setUsuario(datosPerfil.usuario);
     setMenu(opciones);
   }, []);
+
+  // Sincroniza las pestañas (spec 005): comparten el token en localStorage.
+  useEffect(() => {
+    const alCambiar = (evento) => {
+      if (evento.key !== TOKEN_KEY) return;
+
+      if (!evento.newValue) {
+        setUsuario(null);
+        setPerfil(null);
+        setMenu([]);
+        setAviso('Se cerró la sesión desde otra pestaña.');
+      } else {
+        cargarSesion().catch(limpiar);
+      }
+    };
+
+    window.addEventListener('storage', alCambiar);
+    return () => window.removeEventListener('storage', alCambiar);
+  }, [cargarSesion, limpiar]);
 
   // Restaurar sesión al recargar la página.
   useEffect(() => {
@@ -85,7 +106,12 @@ export function AuthProvider({ children }) {
     logout,
     recargarPerfil: cargarSesion,
     limpiarAviso: () => setAviso(''),
-  }), [usuario, perfil, menu, cargando, aviso, login, logout, cargarSesion]);
+    // Cierre local con motivo (p. ej. inactividad detectada en el navegador).
+    cerrarPorMotivo: (motivo) => {
+      limpiar();
+      setAviso(motivo);
+    },
+  }), [usuario, perfil, menu, cargando, aviso, login, logout, cargarSesion, limpiar]);
 
   return <AuthContext.Provider value={valor}>{children}</AuthContext.Provider>;
 }

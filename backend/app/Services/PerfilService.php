@@ -4,6 +4,9 @@ namespace App\Services;
 
 use App\Models\Opcion;
 use App\Models\User;
+use App\Support\VigenciaSesion;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class PerfilService
@@ -41,6 +44,29 @@ class PerfilService
                 'recientes' => $intentosFallidos,
             ],
         ];
+    }
+
+    /**
+     * Vigencia de la sesion del token actual, para que el frontend avise
+     * antes de que expire o se cierre por inactividad (spec 005).
+     */
+    public function sesionActual(Request $request): ?array
+    {
+        $token = $request->user()?->currentAccessToken();
+
+        if (!$token || !isset($token->token)) {
+            return null;
+        }
+
+        $sesion = DB::table('sesiones')
+            ->where('token_hash', $token->token)
+            ->whereNull('cerrada_at')
+            ->first(['expira_at']);
+
+        return $sesion ? [
+            'expira_at' => Carbon::parse($sesion->expira_at)->toIso8601String(),
+            'inactividad_minutos' => VigenciaSesion::minutosInactividad(),
+        ] : null;
     }
 
     /**

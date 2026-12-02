@@ -2,40 +2,59 @@
 // Produccion: URL completa del backend, p. ej. https://api.midominio.com/api
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '');
 
-const TOKEN_KEY = 'vp_token';
+export const TOKEN_KEY = 'vp_token';
 const EXPIRA_KEY = 'vp_expira';
+const INACTIVIDAD_KEY = 'vp_inactividad_min';
+export const ACTIVIDAD_KEY = 'vp_ultima_actividad';
 
-// sessionStorage: el token se descarta al cerrar la pestaña.
+// Laravel envia "YYYY-MM-DD HH:mm:ss" (UTC, sin zona) o ISO 8601 con zona.
+function aFecha(valor) {
+  if (!valor) return null;
+  const texto = /[zZ]|[+-]\d\d:?\d\d$/.test(valor) ? valor : `${valor.replace(' ', 'T')}Z`;
+  const fecha = new Date(texto);
+  return Number.isNaN(fecha.getTime()) ? null : fecha;
+}
+
+/**
+ * Datos de la sesion en localStorage (spec 005).
+ * A diferencia de sessionStorage, sobreviven al cierre de la pestana: asi una
+ * pestana cerrada no deja una sesion "huerfana" abierta en el servidor.
+ * Todas las pestanas comparten el mismo token y la misma actividad.
+ */
 export const tokenStore = {
-  get: () => sessionStorage.getItem(TOKEN_KEY),
+  get: () => localStorage.getItem(TOKEN_KEY),
   set: (token, expiraEn) => {
-    sessionStorage.setItem(TOKEN_KEY, token);
-    if (expiraEn) sessionStorage.setItem(EXPIRA_KEY, expiraEn);
+    localStorage.setItem(TOKEN_KEY, token);
+    if (expiraEn) localStorage.setItem(EXPIRA_KEY, expiraEn);
+    tokenStore.marcarActividad();
   },
-  // Laravel envía "YYYY-MM-DD HH:mm:ss" en UTC.
-  expiraEn: () => {
-    const valor = sessionStorage.getItem(EXPIRA_KEY);
-    return valor ? new Date(`${valor.replace(' ', 'T')}Z`) : null;
+  setVigencia: ({ expira_at: expiraAt, inactividad_minutos: minutos } = {}) => {
+    if (expiraAt) localStorage.setItem(EXPIRA_KEY, expiraAt);
+    if (minutos) localStorage.setItem(INACTIVIDAD_KEY, String(minutos));
   },
+  expiraEn: () => aFecha(localStorage.getItem(EXPIRA_KEY)),
+  minutosInactividad: () => Number(localStorage.getItem(INACTIVIDAD_KEY)) || 30,
+  ultimaActividad: () => Number(localStorage.getItem(ACTIVIDAD_KEY)) || Date.now(),
+  marcarActividad: () => localStorage.setItem(ACTIVIDAD_KEY, String(Date.now())),
   clear: () => {
-    sessionStorage.removeItem(TOKEN_KEY);
-    sessionStorage.removeItem(EXPIRA_KEY);
+    [TOKEN_KEY, EXPIRA_KEY, INACTIVIDAD_KEY, ACTIVIDAD_KEY].forEach((clave) => localStorage.removeItem(clave));
   },
 };
 
 export class ApiError extends Error {
-  constructor(status, message, errors = {}) {
+  constructor(status, message, errors = {}, data = {}) {
     super(message);
     this.status = status;
     this.errors = errors;
+    this.data = data; // respuesta completa (p. ej. el 409 trae puede_reemplazar)
   }
 }
 
 export const SESION_EXPIRADA = 'sesion-expirada';
 
 /**
- * Cliente HTTP único. Normaliza errores a ApiError y, si el servidor
- * responde 401 con un token activo, avisa a la app que la sesión terminó.
+ * Cliente HTTP unico. Normaliza errores a ApiError y, si el servidor
+ * responde 401 con un token activo, avisa a la app que la sesion termino.
  */
 export async function api(path, { method = 'GET', body, params, signal } = {}) {
   const headers = { Accept: 'application/json' };
@@ -79,8 +98,12 @@ export async function api(path, { method = 'GET', body, params, signal } = {}) {
       response.status,
       data.message || 'Ocurrió un error inesperado. Intenta nuevamente.',
       data.errors || {},
+      data,
     );
   }
+
+  // Cada respuesta autenticada renueva la actividad en el servidor: se refleja aqui.
+  if (token) tokenStore.marcarActividad();
 
   return data;
 }

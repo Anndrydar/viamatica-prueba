@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { iniciales, nombreCompleto } from '../utils/formato';
+import AvisoInactividad from './AvisoInactividad';
 import Icon from './Icon';
 
 export default function Layout() {
@@ -91,6 +92,8 @@ export default function Layout() {
       <main id="contenido" className="main" tabIndex={-1}>
         <Outlet />
       </main>
+
+      <AvisoInactividad />
     </div>
   );
 }

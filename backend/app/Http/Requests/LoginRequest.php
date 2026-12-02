@@ -16,6 +16,8 @@ class LoginRequest extends FormRequest
         return [
             'login' => ['required', 'string', 'max:255'],
             'password' => ['required', 'string', 'max:255'],
+            // Spec 005: cerrar la sesión abierta en otro lugar e ingresar aquí.
+            'cerrar_sesion_anterior' => ['sometimes', 'boolean'],
         ];
     }
 

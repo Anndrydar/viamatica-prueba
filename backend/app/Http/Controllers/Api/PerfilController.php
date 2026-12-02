@@ -23,6 +23,7 @@ class PerfilController extends Controller
                 'usuario' => new UsuarioResource($datos['usuario']),
                 'ultima_sesion' => $datos['ultima_sesion'],
                 'intentos_fallidos' => $datos['intentos_fallidos'],
+                'sesion' => $this->perfilService->sesionActual($request),
             ],
         ]);
     }

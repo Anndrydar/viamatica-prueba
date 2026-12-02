@@ -1,6 +1,6 @@
 # 005 · Recuperar el acceso con una sesión abierta
 
-**Estado:** Aprobada · **Origen:** incidente durante la sustentación
+**Estado:** Implementada · **Origen:** incidente durante la sustentación
 
 ## Problema
 
@@ -53,9 +53,9 @@ Durante la sustentación, `Admin2026` no pudo iniciar sesión: el sistema respon
 
 ## Tareas
 
-- [ ] Configuración de duración e inactividad.
-- [ ] Inactividad en el middleware y en el login.
-- [ ] Reemplazo de sesión con auditoría.
-- [ ] `localStorage` y sincronización entre pestañas.
-- [ ] Diálogo de reemplazo y aviso de inactividad en el frontend.
-- [ ] Pruebas CA-1 a CA-6.
+- [x] Configuración de duración e inactividad.
+- [x] Inactividad en el middleware y en el login.
+- [x] Reemplazo de sesión con auditoría.
+- [x] `localStorage` y sincronización entre pestañas.
+- [x] Diálogo de reemplazo y aviso de inactividad en el frontend.
+- [x] Pruebas CA-1 a CA-6.
