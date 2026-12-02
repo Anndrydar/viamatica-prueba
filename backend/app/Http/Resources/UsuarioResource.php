@@ -22,6 +22,9 @@ class UsuarioResource extends JsonResource
             'intentos_fallidos' => $this->intentos_fallidos,
             'last_login_at' => $this->last_login_at?->toIso8601String(),
             'roles' => $this->whenLoaded('roles', fn () => $this->roles->pluck('nombre')->values()),
+            // Spec 002: tipo de usuario visible para todas las cuentas
+            // ("Administrador" o "Usuario"; null solo en un caso anomalo sin rol).
+            'tipo_usuario' => $this->whenLoaded('roles', fn () => $this->tipoUsuario()),
             'es_administrador' => $this->whenLoaded(
                 'roles',
                 fn () => $this->roles->contains('nombre', 'Administrador')

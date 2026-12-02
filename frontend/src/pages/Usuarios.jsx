@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from '../components/Icon';
+import TipoUsuarioBadge from '../components/TipoUsuarioBadge';
 import UsuarioForm from '../components/UsuarioForm';
 import {
   Alert, Badge, Button, ConfirmDialog, EmptyState, Loading, Modal, PageHeader, Pagination,
@@ -118,11 +119,11 @@ export default function Usuarios() {
           <option value="bloqueado">Bloqueados</option>
         </select>
 
-        <label htmlFor="rol" className="sr-only">Rol</label>
+        <label htmlFor="rol" className="sr-only">Tipo de usuario</label>
         <select id="rol" value={filtros.rol} onChange={(e) => cambiarFiltro('rol', e.target.value)}>
-          <option value="">Todos los roles</option>
-          <option value="Usuario">Usuarios</option>
-          <option value="Administrador">Administradores</option>
+          <option value="">Todos los tipos</option>
+          <option value="Usuario">Solo usuarios</option>
+          <option value="Administrador">Solo administradores</option>
         </select>
 
         <label htmlFor="por-pagina" className="sr-only">Filas por página</label>
@@ -151,6 +152,7 @@ export default function Usuarios() {
                   <th scope="col">Nombre</th>
                   <Encabezado columna="username" filtros={filtros} onOrdenar={ordenar} />
                   <Encabezado columna="email" filtros={filtros} onOrdenar={ordenar} />
+                  <th scope="col">Tipo de usuario</th>
                   <th scope="col">Estado</th>
                   <Encabezado columna="last_login_at" filtros={filtros} onOrdenar={ordenar} />
                   <th scope="col"><span className="sr-only">Acciones</span></th>
@@ -165,11 +167,9 @@ export default function Usuarios() {
                         <span className="cell-main">{nombreCompleto(u)}</span>
                         <span className="cell-sub">{u.persona?.identificacion}</span>
                       </td>
-                      <td data-label="Usuario">
-                        {u.username}
-                        {u.es_administrador && <Badge tipo="neutral">Admin</Badge>}
-                      </td>
+                      <td data-label="Usuario">{u.username}</td>
                       <td data-label="Correo">{u.email}</td>
+                      <td data-label="Tipo de usuario"><TipoUsuarioBadge tipo={u.tipo_usuario} /></td>
                       <td data-label="Estado"><Badge tipo={estado.clave}>{estado.texto}</Badge></td>
                       <td data-label="Último acceso">{formatearFechaHora(u.last_login_at)}</td>
                       <td className="cell-actions">

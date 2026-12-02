@@ -1,6 +1,6 @@
 # 002 · Tipo de usuario visible para todos los usuarios
 
-**Estado:** Aprobada · **Origen:** revisión de la sustentación
+**Estado:** Implementada · **Origen:** revisión de la sustentación
 
 ## Problema
 
@@ -41,8 +41,14 @@ Elegir o cambiar el tipo desde la interfaz. Si se requiere más adelante, se esp
 
 ## Tareas
 
-- [ ] Migración de datos.
-- [ ] `tipo_usuario` en `UsuarioResource`.
-- [ ] Columna "Tipo de usuario" en el listado y etiqueta del filtro.
-- [ ] Tipo en bienvenida, mi cuenta y menú.
-- [ ] Pruebas CA-2 y CA-3; verificación manual de CA-1 y CA-4.
+- [x] Migración de datos.
+- [x] `tipo_usuario` en `UsuarioResource`.
+- [x] Columna "Tipo de usuario" en el listado y etiqueta del filtro.
+- [x] Tipo en bienvenida, mi cuenta y menú (componente `TipoUsuarioBadge`).
+- [x] Pruebas CA-2, CA-3 y CA-4; verificación manual de CA-1.
+
+## Decisiones y hallazgos de la implementación
+
+- **Varios roles:** si una cuenta tuviera más de un rol, se muestra "Administrador", porque es el que define los permisos (`User::tipoUsuario()`).
+- **Fechas de asignación:** la relación usuario-rol no registraba `created_at` en `usuario_rol`. Se agregó `withTimestamps()` para conservar cuándo se asignó cada tipo.
+- **Cuenta con dos roles en desarrollo:** `JuanP2026` tenía "Administrador" además de "Usuario", asignado fuera de la aplicación (sin auditoría). La interfaz lo muestra correctamente como "Administrador". Como la aplicación no permite cambiar tipos (fuera de alcance), cualquier asignación de roles debe hacerse por un proceso controlado.

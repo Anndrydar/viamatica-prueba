@@ -23,7 +23,7 @@ class Role extends Model
             'usuario_rol',
             'rol_id',
             'usuario_id'
-        );
+        )->withTimestamps();
     }
 
     public function opciones()

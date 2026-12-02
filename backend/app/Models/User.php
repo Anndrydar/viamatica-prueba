@@ -51,12 +51,27 @@ class User extends Authenticatable
             'usuario_rol',
             'usuario_id',
             'rol_id'
-        );
+        )->withTimestamps(); // registra cuando se asigno cada tipo de usuario
     }
 
     public function sesiones()
     {
         return $this->hasMany(Sesion::class, 'usuario_id');
+    }
+
+    /**
+     * Spec 002: tipo de usuario para mostrar. Si tuviera varios roles,
+     * Administrador tiene prioridad porque es el que define los permisos.
+     */
+    public function tipoUsuario(): ?string
+    {
+        $roles = $this->relationLoaded('roles') ? $this->roles : $this->roles()->get();
+
+        if ($roles->contains('nombre', Role::ADMINISTRADOR)) {
+            return Role::ADMINISTRADOR;
+        }
+
+        return $roles->first()?->nombre;
     }
 
     /**

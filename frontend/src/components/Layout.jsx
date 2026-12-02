@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { iniciales, nombreCompleto } from '../utils/formato';
 import AvisoInactividad from './AvisoInactividad';
 import Icon from './Icon';
+import TipoUsuarioBadge from './TipoUsuarioBadge';
 import { ConfirmDialog } from './ui';
 
 export default function Layout() {
@@ -86,7 +87,7 @@ export default function Layout() {
             <span className="avatar" aria-hidden="true">{iniciales(usuario)}</span>
             <div className="sidebar__user-info">
               <strong>{nombreCompleto(usuario)}</strong>
-              <span>{usuario?.roles?.join(', ')}</span>
+              <TipoUsuarioBadge tipo={usuario?.tipo_usuario} />
             </div>
           </div>
           <button type="button" className="btn btn--ghost btn--block btn--logout" onClick={() => setConfirmarSalida(true)}>

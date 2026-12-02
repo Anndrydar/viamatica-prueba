@@ -831,6 +831,19 @@ td[data-label='Estado'] .badge,
 .badge--bloqueado { background: var(--danger-soft); color: var(--danger); }
 .badge--neutral { background: var(--accent-soft); color: var(--accent); }
 
+/* Spec 002: tipo de usuario. Colores distintos de los de estado. */
+.badge--admin { background: #ede9fe; color: #5b21b6; }
+.badge--usuario { background: #e0f2fe; color: #075985; }
+
+@media (prefers-color-scheme: dark) {
+  .badge--admin { background: #2e2550; color: #c4b5fd; }
+  .badge--usuario { background: #0c2a3d; color: #7dd3fc; }
+}
+
+td[data-label='Tipo de usuario'] .badge,
+.details .badge,
+.sidebar__user-info .badge { margin-left: 0; }
+
 .loading {
   display: flex;
   align-items: center;

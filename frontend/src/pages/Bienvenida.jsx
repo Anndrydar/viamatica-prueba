@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import TipoUsuarioBadge from '../components/TipoUsuarioBadge';
 import { useAuth } from '../context/AuthContext';
 import { Alert, Badge, EmptyState, Loading, PageHeader } from '../components/ui';
 import { formatearFecha, formatearFechaHora } from '../utils/formato';
@@ -46,7 +47,7 @@ export default function Bienvenida() {
             <div><dt>Nacimiento</dt><dd>{formatearFecha(persona?.fecha_nacimiento)}</dd></div>
             <div><dt>Usuario</dt><dd>{usuario.username}</dd></div>
             <div><dt>Correo</dt><dd>{usuario.email}</dd></div>
-            <div><dt>Rol</dt><dd>{usuario.roles?.join(', ') || '—'}</dd></div>
+            <div><dt>Tipo de usuario</dt><dd><TipoUsuarioBadge tipo={usuario.tipo_usuario} /></dd></div>
           </dl>
         </section>
 

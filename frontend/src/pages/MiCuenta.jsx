@@ -71,6 +71,13 @@ export default function MiCuenta() {
           <Field label="Fecha de nacimiento" name="fecha_nacimiento" type="date" value={form.fecha_nacimiento} onChange={cambiar} error={errores.fecha_nacimiento} />
           <Field label="Usuario" name="username" value={form.username} onChange={cambiar} error={errores.username} autoComplete="username" />
           <Field label="Correo" value={usuario.email} readOnly disabled hint="Generado automáticamente." />
+          <Field
+            label="Tipo de usuario"
+            value={usuario.tipo_usuario ?? 'Sin tipo'}
+            readOnly
+            disabled
+            hint="Define qué puedes hacer en el sistema. Lo asigna un administrador."
+          />
 
           <div className="form-grid__full form-actions">
             <Link to="/recuperar-password" className="link small">Cambiar contraseña</Link>
