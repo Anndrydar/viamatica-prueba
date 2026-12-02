@@ -20,7 +20,7 @@ npm run dev          # http://localhost:5173
 
 En producción, el dominio donde se publique el frontend debe estar en `FRONTEND_URL` del backend; si no, el navegador bloquea las llamadas por CORS.
 
-Pruebas unitarias (Vitest): `npm test`. Cubren el intérprete CSV y la validación de la carga masiva (`src/utils/*.test.js`).
+Pruebas (Vitest + Testing Library): `npm test`. Cubren el intérprete CSV, la validación de la carga masiva (`src/utils/*.test.js`) y el flujo del asistente montado dentro de `StrictMode` (`src/hooks/useImportacion.test.jsx`).
 
 Build de producción: `npm run build` (salida en `dist/`, archivos estáticos listos para cualquier servidor web o CDN).
 

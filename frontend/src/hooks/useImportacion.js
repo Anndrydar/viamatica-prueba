@@ -23,9 +23,15 @@ export function useImportacion() {
   const [analisis, setAnalisis] = useState(null);
   const [progreso, setProgreso] = useState({ lote: 0, lotes: 0, enviadas: 0, total: 0, esperando: 0 });
   const [resultado, setResultado] = useState(null);
-  const montado = useRef(true);
+  const montado = useRef(false);
 
-  useEffect(() => () => { montado.current = false; }, []);
+  // Se marca en el montaje (no solo al crear la ref): en desarrollo, StrictMode
+  // monta, desmonta y vuelve a montar; sin esto quedaba en false y no se
+  // enviaba ningún lote.
+  useEffect(() => {
+    montado.current = true;
+    return () => { montado.current = false; };
+  }, []);
 
   const reiniciar = useCallback(() => {
     setPaso('seleccionar');
