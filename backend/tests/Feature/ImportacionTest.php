@@ -3,33 +3,47 @@
 namespace Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\UploadedFile;
 use Tests\Concerns\CreaUsuarios;
 use Tests\TestCase;
 
+/**
+ * Spec 003: carga masiva procesada en el navegador.
+ * El servidor recibe filas JSON (nunca un archivo) y las vuelve a validar.
+ */
 class ImportacionTest extends TestCase
 {
     use CreaUsuarios, RefreshDatabase;
 
-    private function csv(): UploadedFile
+    private function fila(int $numero, array $datos = []): array
     {
-        $contenido = implode("\n", [
-            'nombres,apellidos,identificacion,fecha_nacimiento,username,password',
-            'Juan Alberto,Piguave Loor,1203574901,1998-05-15,JuanP2026,Prueba#2026',
-            'Juana Maria,Piguave Lopez,0923456781,1999-01-10,JuanaP2026,Prueba#2026',
-            'Error Fila,Prueba Mal,1111222233,,malusuario,123',
-            'Repetido Archivo,Piguave Loor,1203574901,,Otro2026X,Prueba#2026',
-        ]);
-
-        return UploadedFile::fake()->createWithContent('usuarios.csv', $contenido);
+        return array_merge([
+            'fila' => $numero,
+            'nombres' => 'Juan Alberto',
+            'apellidos' => 'Piguave Loor',
+            'identificacion' => '1203574901',
+            'fecha_nacimiento' => '1998-05-15',
+            'username' => 'JuanP2026',
+            'password' => 'Prueba#2026',
+        ], $datos);
     }
 
-    public function test_administrador_importa_csv_con_errores_por_fila(): void
+    private function lote(): array
+    {
+        return [
+            $this->fila(2),
+            $this->fila(3, ['nombres' => 'Juana Maria', 'apellidos' => 'Piguave Lopez', 'identificacion' => '0923456781', 'username' => 'JuanaP2026']),
+            // Valida para el navegador pero no para el servidor (CA-5): identificacion con 4 digitos iguales.
+            $this->fila(4, ['identificacion' => '1111222233', 'username' => 'Error2026X']),
+            $this->fila(5, ['nombres' => 'Repetido', 'username' => 'Otro2026X']), // identificacion repetida en el lote
+        ];
+    }
+
+    public function test_ca3_procesa_filas_json_con_resultado_por_fila(): void
     {
         $admin = $this->nuevoAdmin();
 
         $respuesta = $this->comoUsuario($admin)
-            ->post('/api/usuarios/importar', ['archivo' => $this->csv()], ['Accept' => 'application/json'])
+            ->postJson('/api/usuarios/importar', ['filas' => $this->lote()])
             ->assertOk()
             ->assertJsonPath('data.resumen.creados', 2)
             ->assertJsonPath('data.resumen.errores', 1)
@@ -39,32 +53,80 @@ class ImportacionTest extends TestCase
         $this->assertDatabaseHas('usuarios', ['username' => 'JuanP2026', 'email' => 'jpiguavel@mail.com']);
         $this->assertDatabaseHas('usuarios', ['username' => 'JuanaP2026', 'email' => 'jpiguavel1@mail.com']);
 
-        $error = collect($respuesta->json('data.filas'))->firstWhere('estado', 'ERROR');
-        $this->assertSame(4, $error['fila']);
-        $this->assertNotEmpty($error['mensajes']);
+        // Las cuentas importadas siempre son de tipo Usuario (spec 002).
+        $this->assertSame('Usuario', \App\Models\User::where('username', 'JuanaP2026')->first()->tipoUsuario());
+
+        $filas = collect($respuesta->json('data.filas'))->keyBy('fila');
+        $this->assertSame('CREADO', $filas[2]['estado']);
+        $this->assertSame('DUPLICADO', $filas[5]['estado']);
     }
 
-    public function test_reprocesar_el_mismo_archivo_no_duplica(): void
+    public function test_ca5_el_servidor_vuelve_a_validar_cada_fila(): void
+    {
+        $admin = $this->nuevoAdmin();
+
+        $fila = collect($this->comoUsuario($admin)
+            ->postJson('/api/usuarios/importar', ['filas' => $this->lote()])
+            ->json('data.filas'))->firstWhere('fila', 4);
+
+        $this->assertSame('ERROR', $fila['estado']);
+        $this->assertStringContainsString('cuatro dígitos iguales', implode(' ', $fila['mensajes']));
+    }
+
+    public function test_ca4_reprocesar_las_mismas_filas_no_duplica(): void
     {
         $admin = $this->nuevoAdmin();
         $cliente = $this->comoUsuario($admin);
 
-        $cliente->post('/api/usuarios/importar', ['archivo' => $this->csv()], ['Accept' => 'application/json'])->assertOk();
+        $cliente->postJson('/api/usuarios/importar', ['filas' => $this->lote()])->assertOk();
 
-        $cliente->post('/api/usuarios/importar', ['archivo' => $this->csv()], ['Accept' => 'application/json'])
+        $cliente->postJson('/api/usuarios/importar', ['filas' => $this->lote()])
             ->assertOk()
             ->assertJsonPath('data.resumen.creados', 0)
             ->assertJsonPath('data.resumen.duplicados', 3);
 
-        $this->assertDatabaseCount('usuarios', 3);
+        $this->assertDatabaseCount('usuarios', 3); // admin + 2 importados
     }
 
-    public function test_usuario_comun_no_puede_importar(): void
+    public function test_ca6_un_usuario_comun_no_puede_importar(): void
     {
         $usuario = $this->nuevoUsuario('Comun2026X', '0938475612');
 
         $this->comoUsuario($usuario)
-            ->post('/api/usuarios/importar', ['archivo' => $this->csv()], ['Accept' => 'application/json'])
+            ->postJson('/api/usuarios/importar', ['filas' => $this->lote()])
             ->assertForbidden();
+
+        $this->assertDatabaseMissing('usuarios', ['username' => 'JuanP2026']);
+    }
+
+    public function test_ca7_un_lote_de_mas_de_200_filas_se_rechaza(): void
+    {
+        $admin = $this->nuevoAdmin();
+        $filas = array_map(fn ($i) => $this->fila($i + 2, ['username' => "Lote{$i}User1"]), range(1, 201));
+
+        $this->comoUsuario($admin)
+            ->postJson('/api/usuarios/importar', ['filas' => $filas])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['filas']);
+    }
+
+    public function test_el_servidor_no_acepta_archivos(): void
+    {
+        $admin = $this->nuevoAdmin();
+        $archivo = \Illuminate\Http\UploadedFile::fake()->createWithContent('usuarios.csv', "nombres,apellidos\nJuan,Perez");
+
+        $this->comoUsuario($admin)
+            ->post('/api/usuarios/importar', ['archivo' => $archivo], ['Accept' => 'application/json'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['filas']);
+    }
+
+    public function test_un_lote_vacio_se_rechaza(): void
+    {
+        $admin = $this->nuevoAdmin();
+
+        $this->comoUsuario($admin)
+            ->postJson('/api/usuarios/importar', ['filas' => []])
+            ->assertUnprocessable();
     }
 }

@@ -20,6 +20,8 @@ npm run dev          # http://localhost:5173
 
 En producción, el dominio donde se publique el frontend debe estar en `FRONTEND_URL` del backend; si no, el navegador bloquea las llamadas por CORS.
 
+Pruebas unitarias (Vitest): `npm test`. Cubren el intérprete CSV y la validación de la carga masiva (`src/utils/*.test.js`).
+
 Build de producción: `npm run build` (salida en `dist/`, archivos estáticos listos para cualquier servidor web o CDN).
 
 ## Estructura
@@ -46,7 +48,7 @@ Cada capa solo habla con la de abajo: `pages → hooks/context → services → 
 | Bienvenida | Todos | Datos, última sesión e intentos fallidos |
 | Mi cuenta | Todos | Edición de los campos permitidos |
 | Usuarios | Admin | CRUD, búsqueda con debounce, filtros por estado y rol, orden por columna, paginación. Los otros administradores aparecen como "Protegido" |
-| Carga masiva | Admin | Arrastrar y soltar, plantilla descargable, resultado por fila |
+| Carga masiva | Admin | Asistente de 3 pasos: el CSV se lee en el navegador, se revisan los errores antes de enviar, envío por lotes con progreso y descarga de las filas no creadas |
 | Dashboard | Admin | Indicadores y actividad de 7 días calculados en el servidor |
 
 - **El menú se carga desde `GET /api/menu`** según el rol.

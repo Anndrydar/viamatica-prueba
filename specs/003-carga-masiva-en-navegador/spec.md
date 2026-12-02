@@ -1,6 +1,6 @@
 # 003 · Carga masiva procesada en el navegador
 
-**Estado:** Aprobada · **Origen:** revisión de la sustentación
+**Estado:** Implementada · **Origen:** revisión de la sustentación
 
 ## Problema
 
@@ -16,7 +16,7 @@ Hoy el archivo CSV completo se sube al servidor y se procesa allí. El usuario n
 
 - **RF-1.** El archivo se lee y se interpreta en el navegador. El archivo nunca se envía al servidor.
 - **RF-2.** Se admite CSV con separador `,` o `;`, comillas (incluidas comas y saltos de línea dentro de comillas), BOM UTF-8 y finales de línea Windows o Unix. Máximo 1000 filas y 2 MB.
-- **RF-3.** Columnas obligatorias: `nombres`, `apellidos`, `identificacion`, `username`, `password`. Opcionales: `fecha_nacimiento`, `tipo_usuario`. Si faltan columnas obligatorias, se informa antes de continuar.
+- **RF-3.** Columnas obligatorias: `nombres`, `apellidos`, `identificacion`, `username`, `password`. Opcional: `fecha_nacimiento`. Si faltan columnas obligatorias, se informa antes de continuar. Las cuentas importadas siempre son de tipo "Usuario" (elegir el tipo está fuera de alcance según la spec 002, y el CSV no debe ser una vía para crear administradores).
 - **RF-4.** Cada fila se valida en el navegador con las mismas reglas del formulario, y se marcan los duplicados dentro del archivo.
 - **RF-5.** Se muestra una vista previa en tres pasos: **1. Seleccionar archivo → 2. Revisar → 3. Resultado**, con el número de filas válidas y con errores, y el detalle de cada error por número de línea.
 - **RF-6.** Solo se envían las filas válidas, como JSON y en lotes de 200, con una barra de progreso.
@@ -39,8 +39,7 @@ Hoy el archivo CSV completo se sube al servidor y se procesa allí. El usuario n
 
 ```json
 { "filas": [ { "fila": 2, "nombres": "…", "apellidos": "…", "identificacion": "…",
-               "fecha_nacimiento": "1998-05-15", "username": "…", "password": "…",
-               "tipo_usuario": "Usuario" } ] }
+               "fecha_nacimiento": "1998-05-15", "username": "…", "password": "…" } ] }
 ```
 
 Respuesta 200:
@@ -53,16 +52,23 @@ Respuesta 200:
 
 ## Plan técnico
 
-- **Frontend:** `utils/csv.js` (intérprete CSV propio, sin dependencias, probado contra los casos de RF-2); `hooks/useImportacion.js` (estado de los 3 pasos, lotes y progreso); `pages/Importar.jsx` rediseñada.
+- **Frontend:** `utils/csv.js` (intérprete CSV propio, sin dependencias de ejecución) y `utils/importacion.js` (validación por fila), ambos con pruebas automatizadas en **Vitest** que cubren los casos de RF-2; `hooks/useImportacion.js` (estado de los 3 pasos, lotes y progreso); `pages/Importar.jsx` rediseñada.
 - **Backend:** `ImportarUsuariosRequest` valida la estructura (1 a 200 filas); `ImportacionUsuariosService::importarFilas()` reutiliza la validación por fila, la detección de duplicados y `UsuarioService::crear`. Se elimina la lectura de archivos del servidor.
+- **Errores de red y límites:** si un lote recibe 429, se espera el tiempo indicado (`retry_after`) y se reintenta hasta 3 veces; si falla definitivamente, sus filas se marcan como error y se continúa con el resto.
 - **Seguridad:** las contraseñas siguen viajando en el cuerpo HTTPS, igual que en el formulario; nunca se registran en logs ni en la auditoría.
 
 ## Tareas
 
-- [ ] `utils/csv.js` con los casos de RF-2.
-- [ ] Validación por fila en el navegador (reutiliza `utils/validaciones.js`).
-- [ ] Asistente de 3 pasos con vista previa y progreso.
-- [ ] Envío por lotes de 200 filas.
-- [ ] `ImportarUsuariosRequest` y `importarFilas()`.
-- [ ] Descarga de filas no creadas.
-- [ ] Pruebas CA-3 a CA-7 (backend) y verificación manual de CA-1, CA-2 y CA-5.
+- [x] `utils/csv.js` con pruebas Vitest de los casos de RF-2.
+- [x] Validación por fila en el navegador (reutiliza `utils/validaciones.js`).
+- [x] Asistente de 3 pasos con vista previa y progreso.
+- [x] Envío por lotes de 200 filas.
+- [x] `ImportarUsuariosRequest` y `importarFilas()`.
+- [x] Descarga de filas no creadas.
+- [x] Pruebas CA-3 a CA-7 (backend) y verificación manual de CA-1, CA-2 y CA-5.
+
+## Verificación
+
+- **Backend:** `ImportacionTest` (CA-3 a CA-7, más "no acepta archivos" y "lote vacío").
+- **Frontend:** `csv.test.js` y `importacion.test.js` (19 pruebas; CA-1, CA-2 y los casos de RF-2).
+- **Punta a punta:** `docs/usuarios_demo.csv` interpretado con el código del navegador. Se enviaron solo las 4 filas válidas; el servidor creó 3 y detectó 1 ya existente (CA-5). Un segundo envío no creó ninguna (CA-4).

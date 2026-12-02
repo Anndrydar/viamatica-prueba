@@ -74,7 +74,7 @@ Se puede iniciar sesión con el usuario o con el correo.
 php artisan test
 ```
 
-Hay 57 pruebas de integración que usan PostgreSQL real (`viamatica_prueba_test`, ver `phpunit.xml`) con `RefreshDatabase`. Cubren:
+Hay 79 pruebas de integración que usan PostgreSQL real (`viamatica_prueba_test`, ver `phpunit.xml`) con `RefreshDatabase`. Cubren:
 
 | Archivo | Casos |
 |---|---|
@@ -244,17 +244,22 @@ Otros índices y su consulta:
 
 ## 9. Carga masiva
 
-Solo para el administrador: `POST /api/usuarios/importar` (multipart, campo `archivo`). Hay un archivo de ejemplo en `../docs/usuarios_ejemplo.csv`.
+Solo para el administrador. **El archivo se lee y se valida en el navegador; el servidor nunca recibe archivos** ([spec 003](../specs/003-carga-masiva-en-navegador/spec.md)). Hay archivos de ejemplo en `../docs/`.
 
-- Columnas: `nombres, apellidos, identificacion, fecha_nacimiento, username, password`. Acepta `,` o `;`, admite BOM UTF-8 y procesa hasta 1000 filas.
-- Cada fila se valida con **las mismas reglas** que la creación manual, y los errores se reportan **por número de línea**.
+**Flujo en 3 pasos (frontend):**
+1. **Seleccionar:** se interpreta el CSV en el navegador (separador `,` o `;`, comillas, BOM, hasta 1000 filas y 2 MB).
+2. **Revisar:** cada fila se valida con las mismas reglas del formulario y se marcan las repetidas dentro del archivo, con el número de línea. El usuario ve los errores **antes** de enviar.
+3. **Resultado:** solo las filas válidas se envían como JSON, en lotes de 200 con barra de progreso. Si un lote recibe 429, se espera `retry_after` y se reintenta. Las filas no creadas se pueden descargar como CSV con el motivo.
 
-**Estrategia de persistencia:**
-1. Cada fila válida se guarda en **su propia transacción** reutilizando `UsuarioService::crear`, que genera el correo con bloqueo, asigna el rol y registra la auditoría. Un error en una fila no revierte las demás.
-2. **Idempotencia:** si la identificación o el username ya existen (incluidos los eliminados lógicamente), la fila se marca `DUPLICADO` y no se inserta. Reprocesar el mismo archivo no crea registros repetidos.
-3. Los duplicados dentro del mismo archivo también se detectan.
-4. Los índices únicos de la BD garantizan la unicidad si dos importaciones corren en paralelo.
-5. Se registra un evento de auditoría `IMPORTACION_USUARIOS` con el resumen.
+**Contrato:** `POST /api/usuarios/importar` con `{ "filas": [ { "fila": 2, "nombres": "…", … } ] }` (1 a 200 filas). Responde el resultado por fila: `CREADO`, `DUPLICADO` o `ERROR`.
+
+**Estrategia de persistencia (backend):**
+1. **El servidor no confía en el cliente:** vuelve a validar cada fila con las reglas de `StoreUsuarioRequest`.
+2. Cada fila válida se guarda en **su propia transacción** reutilizando `UsuarioService::crear`, que genera el correo con bloqueo, asigna el tipo "Usuario" y registra la auditoría. Un error en una fila no revierte las demás.
+3. **Idempotencia:** si la identificación o el username ya existen (incluidos los eliminados lógicamente), la fila se marca `DUPLICADO` y no se inserta. Reprocesar el mismo archivo no crea registros repetidos.
+4. Los existentes de cada lote se precargan en **2 consultas**, no 2 por fila.
+5. Los índices únicos de la BD garantizan la unicidad si dos importaciones corren en paralelo.
+6. Cada lote registra un evento de auditoría `IMPORTACION_USUARIOS` solo con los totales.
 
 ## 10. Frontend
 

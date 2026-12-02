@@ -5,13 +5,16 @@ namespace App\Services;
 use App\Http\Requests\StoreUsuarioRequest;
 use App\Models\Persona;
 use App\Models\User;
-use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\ValidationException;
 use Throwable;
 
 /**
- * Carga masiva de usuarios desde CSV.
+ * Carga masiva de usuarios (spec 003).
+ *
+ * El archivo se lee y se valida en el navegador; aqui llegan solo filas JSON,
+ * en lotes de hasta 200. El servidor nunca confia en el cliente: valida cada
+ * fila de nuevo con las mismas reglas del formulario.
  *
  * Estrategia de persistencia:
  * - Cada fila valida se guarda en su propia transaccion (UsuarioService::crear).
@@ -19,44 +22,46 @@ use Throwable;
  * - Idempotencia: si la identificacion o el username ya existen, la fila se
  *   reporta como DUPLICADO y no se vuelve a insertar. Reprocesar el mismo
  *   archivo no genera duplicados.
- * - Los duplicados dentro del mismo archivo tambien se detectan.
+ * - Los existentes del lote se precargan en 2 consultas (no 2 por fila).
  * - Los indices unicos de la BD son la ultima garantia ante concurrencia.
+ * - Las cuentas importadas siempre son de tipo "Usuario" (spec 002).
  */
 class ImportacionUsuariosService
 {
     public const COLUMNAS = ['nombres', 'apellidos', 'identificacion', 'fecha_nacimiento', 'username', 'password'];
 
-    public const MAX_FILAS = 1000;
+    public const MAX_FILAS_POR_LOTE = 200;
 
     public function __construct(
         private UsuarioService $usuarioService,
         private AuditoriaService $auditoria,
     ) {}
 
-    public function importar(UploadedFile $archivo, User $actor): array
+    /**
+     * @param  array<int, array<string, mixed>>  $filas  cada una con "fila" (numero de linea) y las columnas
+     */
+    public function importarFilas(array $filas, User $actor): array
     {
-        $filas = $this->leerCsv($archivo);
         $request = new StoreUsuarioRequest();
         $reglas = $request->rules();
         $mensajes = $request->messages();
 
+        $filas = array_map(fn (array $fila) => $this->normalizar($fila), $filas);
+        $existentes = $this->precargarExistentes($filas);
+
         $resultado = [];
         $vistos = ['identificacion' => [], 'username' => []];
 
-        foreach ($filas as $numero => $datos) {
-            $datos = array_map(fn ($v) => $v === null ? null : preg_replace('/\s+/', ' ', trim($v)), $datos);
-            $datos['fecha_nacimiento'] = $datos['fecha_nacimiento'] ?: null;
-
+        foreach ($filas as $datos) {
             $base = [
-                'fila' => $numero,
-                'identificacion' => $datos['identificacion'] ?? null,
-                'username' => $datos['username'] ?? null,
+                'fila' => $datos['fila'],
+                'identificacion' => $datos['identificacion'],
+                'username' => $datos['username'],
             ];
 
-            // Duplicados (en BD o repetidos en el archivo) se omiten sin error.
-            $duplicado = $this->buscarDuplicado($datos, $vistos);
-            $vistos['identificacion'][] = $datos['identificacion'] ?? '';
-            $vistos['username'][] = mb_strtolower($datos['username'] ?? '');
+            $duplicado = $this->buscarDuplicado($datos, $vistos, $existentes);
+            $vistos['identificacion'][$datos['identificacion'] ?? ''] = true;
+            $vistos['username'][mb_strtolower($datos['username'] ?? '')] = true;
 
             if ($duplicado) {
                 $resultado[] = $base + ['estado' => 'DUPLICADO', 'mensajes' => [$duplicado]];
@@ -86,11 +91,12 @@ class ImportacionUsuariosService
             'errores' => count(array_filter($resultado, fn ($f) => $f['estado'] === 'ERROR')),
         ];
 
+        // Sin datos personales ni contraseñas: solo los totales.
         $this->auditoria->registrar(
             'IMPORTACION_USUARIOS',
             $resumen['errores'] > 0 ? 'PARCIAL' : 'EXITOSO',
             sprintf(
-                'Archivo procesado. Total: %d, creados: %d, duplicados: %d, errores: %d.',
+                'Lote procesado. Total: %d, creados: %d, duplicados: %d, errores: %d.',
                 $resumen['total'], $resumen['creados'], $resumen['duplicados'], $resumen['errores']
             ),
             $actor->id,
@@ -99,89 +105,69 @@ class ImportacionUsuariosService
         return ['resumen' => $resumen, 'filas' => $resultado];
     }
 
-    private function buscarDuplicado(array $datos, array $vistos): ?string
+    /**
+     * Quita espacios sobrantes y deja solo las columnas conocidas.
+     */
+    private function normalizar(array $fila): array
+    {
+        $datos = ['fila' => (int) $fila['fila']];
+
+        foreach (self::COLUMNAS as $columna) {
+            $valor = $fila[$columna] ?? null;
+            $valor = is_string($valor) ? preg_replace('/\s+/', ' ', trim($valor)) : null;
+            $datos[$columna] = $valor === '' ? null : $valor;
+        }
+
+        return $datos;
+    }
+
+    /**
+     * Identificaciones y usernames del lote que ya existen (incluidos los
+     * eliminados logicamente): 2 consultas para todo el lote.
+     */
+    private function precargarExistentes(array $filas): array
+    {
+        $identificaciones = array_values(array_filter(array_column($filas, 'identificacion')));
+        $usernames = array_values(array_filter(array_map(
+            fn ($u) => $u ? mb_strtolower($u) : null,
+            array_column($filas, 'username')
+        )));
+
+        return [
+            'identificacion' => array_flip(
+                Persona::withTrashed()->whereIn('identificacion', $identificaciones)->pluck('identificacion')->all()
+            ),
+            'username' => array_flip(
+                User::withTrashed()
+                    ->whereIn(DB::raw('LOWER(username)'), $usernames)
+                    ->pluck('username')
+                    ->map(fn ($u) => mb_strtolower($u))
+                    ->all()
+            ),
+        ];
+    }
+
+    private function buscarDuplicado(array $datos, array $vistos, array $existentes): ?string
     {
         $identificacion = $datos['identificacion'] ?? '';
-        $username = $datos['username'] ?? '';
+        $username = mb_strtolower($datos['username'] ?? '');
 
-        if ($identificacion !== '' && in_array($identificacion, $vistos['identificacion'], true)) {
+        if ($identificacion !== '' && isset($vistos['identificacion'][$identificacion])) {
             return 'Identificación repetida dentro del archivo.';
         }
 
-        if ($username !== '' && in_array(mb_strtolower($username), $vistos['username'], true)) {
+        if ($username !== '' && isset($vistos['username'][$username])) {
             return 'Username repetido dentro del archivo.';
         }
 
-        if ($identificacion !== '' && Persona::withTrashed()->where('identificacion', $identificacion)->exists()) {
+        if ($identificacion !== '' && isset($existentes['identificacion'][$identificacion])) {
             return 'La identificación ya está registrada.';
         }
 
-        if ($username !== '' && User::withTrashed()->where('username', $username)->exists()) {
+        if ($username !== '' && isset($existentes['username'][$username])) {
             return 'El username ya está en uso.';
         }
 
         return null;
-    }
-
-    /**
-     * @return array<int, array<string, string|null>> filas indexadas por numero de linea
-     */
-    private function leerCsv(UploadedFile $archivo): array
-    {
-        $manejador = fopen($archivo->getRealPath(), 'r');
-
-        $primeraLinea = fgets($manejador);
-        $primeraLinea = preg_replace('/^\xEF\xBB\xBF/', '', (string) $primeraLinea);
-        $delimitador = substr_count($primeraLinea, ';') > substr_count($primeraLinea, ',') ? ';' : ',';
-
-        $cabecera = array_map(
-            fn ($c) => mb_strtolower(trim($c)),
-            str_getcsv($primeraLinea, $delimitador, '"', '')
-        );
-
-        $faltantes = array_diff(['nombres', 'apellidos', 'identificacion', 'username', 'password'], $cabecera);
-
-        if (!empty($faltantes)) {
-            fclose($manejador);
-            throw ValidationException::withMessages([
-                'archivo' => 'Faltan columnas obligatorias: ' . implode(', ', $faltantes) . '.',
-            ]);
-        }
-
-        $filas = [];
-        $linea = 1;
-
-        while (($valores = fgetcsv($manejador, 0, $delimitador, '"', '')) !== false) {
-            $linea++;
-
-            if ($valores === [null] || implode('', $valores) === '') {
-                continue;
-            }
-
-            if (count($filas) >= self::MAX_FILAS) {
-                fclose($manejador);
-                throw ValidationException::withMessages([
-                    'archivo' => 'El archivo supera el máximo de ' . self::MAX_FILAS . ' filas.',
-                ]);
-            }
-
-            $fila = [];
-            foreach (self::COLUMNAS as $columna) {
-                $indice = array_search($columna, $cabecera, true);
-                $fila[$columna] = $indice !== false ? ($valores[$indice] ?? null) : null;
-            }
-
-            $filas[$linea] = $fila;
-        }
-
-        fclose($manejador);
-
-        if (empty($filas)) {
-            throw ValidationException::withMessages([
-                'archivo' => 'El archivo no contiene filas para procesar.',
-            ]);
-        }
-
-        return $filas;
     }
 }

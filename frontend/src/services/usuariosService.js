@@ -8,9 +8,6 @@ export const usuariosService = {
   eliminar: (id) => api(`/usuarios/${id}`, { method: 'DELETE' }),
   desbloquear: (id) => api(`/usuarios/${id}/desbloquear`, { method: 'POST' }),
 
-  importar(archivo) {
-    const datos = new FormData();
-    datos.append('archivo', archivo);
-    return api('/usuarios/importar', { method: 'POST', body: datos });
-  },
+  // Spec 003: se envían filas JSON ya interpretadas en el navegador, nunca el archivo.
+  importarLote: (filas) => api('/usuarios/importar', { method: 'POST', body: { filas } }),
 };

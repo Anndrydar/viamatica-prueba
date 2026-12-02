@@ -3,33 +3,29 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
+use App\Http\Requests\ImportarUsuariosRequest;
 use App\Services\ImportacionUsuariosService;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Gate;
 
+/**
+ * Spec 003: recibe filas JSON ya interpretadas en el navegador.
+ * El servidor no recibe ni lee archivos.
+ */
 class ImportacionController extends Controller
 {
     public function __construct(
         private ImportacionUsuariosService $importacionService
     ) {}
 
-    public function store(Request $request): JsonResponse
+    public function store(ImportarUsuariosRequest $request): JsonResponse
     {
-        Gate::authorize('importar', User::class);
-
-        $request->validate([
-            'archivo' => ['required', 'file', 'mimes:csv,txt', 'max:2048'],
-        ]);
-
-        $resultado = $this->importacionService->importar(
-            $request->file('archivo'),
+        $resultado = $this->importacionService->importarFilas(
+            $request->validated('filas'),
             $request->user()
         );
 
         return response()->json([
-            'message' => 'Archivo procesado.',
+            'message' => 'Lote procesado.',
             'data' => $resultado,
         ]);
     }

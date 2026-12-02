@@ -1166,3 +1166,87 @@ td[data-label='Tipo de usuario'] .badge,
   border-color: var(--accent);
   background: var(--accent-soft);
 }
+
+/* ==========================================================================
+   Asistente de carga masiva (spec 003)
+   ========================================================================== */
+
+.steps {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.steps__item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.8rem 0.4rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.steps__numero {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+}
+
+.steps__item--actual {
+  color: var(--accent);
+  border-color: var(--accent);
+  font-weight: 500;
+}
+
+.steps__item--actual .steps__numero {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.steps__item--hecho { color: var(--success); }
+
+.steps__item--hecho .steps__numero {
+  background: var(--success-soft);
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.progress {
+  width: 100%;
+  height: 10px;
+  accent-color: var(--accent);
+}
+
+.card__body { padding: 0 1.25rem 1rem; }
+
+.card__footer {
+  padding: 1rem 1.25rem;
+  border-top: 1px solid var(--border);
+}
+
+.form-actions__group {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.notes {
+  margin: 0;
+  padding-left: 1rem;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
