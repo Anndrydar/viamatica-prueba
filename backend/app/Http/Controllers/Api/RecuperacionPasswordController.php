@@ -34,6 +34,22 @@ class RecuperacionPasswordController extends Controller
 
 
 
+/**
+ * Spec 007 (RF-10): la pagina del enlace pregunta si sigue vigente antes de
+ * mostrar el formulario. Solo consulta; no revela nada mas que si/no.
+ */
+public function verificar(Request $request): JsonResponse
+{
+    $validated = $request->validate([
+        'email' => ['required', 'email', 'max:255'],
+        'token' => ['required', 'string', 'max:255'],
+    ]);
+
+    return response()->json([
+        'valido' => $this->recuperacionService->enlaceVigente($validated['email'], $validated['token']),
+    ]);
+}
+
 public function restablecer(RestablecerPasswordRequest $request): JsonResponse
 {
     $validated = $request->validated();

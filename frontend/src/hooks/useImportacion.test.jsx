@@ -44,6 +44,8 @@ describe('useImportacion dentro de StrictMode', () => {
     // Solo la fila válida (línea 2) viaja al servidor, como JSON.
     const [filasEnviadas] = usuariosService.importarLote.mock.calls[0];
     expect(filasEnviadas.map((f) => f.fila)).toEqual([2]);
+    // Spec 007 (CA-1): la contraseña del CSV nunca viaja al servidor.
+    expect(JSON.stringify(filasEnviadas)).not.toContain('Prueba#2026');
 
     expect(result.current.resultado.resumen).toEqual({ total: 2, creados: 1, duplicados: 0, errores: 1 });
   });

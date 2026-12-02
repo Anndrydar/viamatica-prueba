@@ -80,7 +80,7 @@ export default function MiCuenta() {
           />
 
           <div className="form-grid__full form-actions">
-            <Link to="/recuperar-password" className="link small">Cambiar contraseña</Link>
+            <Link hidden to="/recuperar-password" className="link small">Cambiar contraseña</Link>
             <Button type="submit" loading={guardando}>Guardar cambios</Button>
           </div>
         </form>

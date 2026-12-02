@@ -38,6 +38,8 @@ export function iniciales(usuario) {
 
 export function estadoUsuario(usuario) {
   if (usuario.bloqueado) return { clave: 'bloqueado', texto: 'Bloqueado' };
+  // Spec 007: cuenta importada cuyo titular aún no crea su contraseña.
+  if (usuario.pendiente_activacion) return { clave: 'pendiente', texto: 'Pendiente de activación' };
   if (!usuario.estado) return { clave: 'inactivo', texto: 'Inactivo' };
   return { clave: 'activo', texto: 'Activo' };
 }

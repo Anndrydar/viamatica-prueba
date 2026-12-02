@@ -24,6 +24,10 @@ Route::post('/recuperar-password', [RecuperacionPasswordController::class, 'soli
 Route::post('/restablecer-password', [RecuperacionPasswordController::class, 'restablecer'])
     ->middleware('throttle:restablecer');
 
+// Spec 007: comprobar si un enlace sigue vigente antes de mostrar el formulario.
+Route::post('/verificar-enlace', [RecuperacionPasswordController::class, 'verificar'])
+    ->middleware('throttle:restablecer');
+
 // Rutas autenticadas: la autorizacion fina se resuelve con UsuarioPolicy.
 // throttle:api va despues de auth (limite por usuario) y antes de sesion.activa
 // (rechaza el abuso antes de abrir una transaccion en la base de datos).
@@ -43,6 +47,7 @@ Route::middleware(['auth:sanctum', 'throttle:api', 'sesion.activa'])->group(func
         ->parameters(['usuarios' => 'usuario']);
 
     Route::post('/usuarios/{usuario}/desbloquear', [AdministracionController::class, 'desbloquear']);
+    Route::post('/usuarios/{usuario}/reenviar-activacion', [AdministracionController::class, 'reenviarActivacion']);
 
     // Indicadores calculados en el servidor (solo administrador).
     Route::get('/dashboard', DashboardController::class)->middleware('admin');

@@ -14,6 +14,12 @@ class ImportacionTest extends TestCase
 {
     use CreaUsuarios, RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        \Illuminate\Support\Facades\Mail::fake(); // la importación envía correos de activación (spec 007)
+    }
+
     private function fila(int $numero, array $datos = []): array
     {
         return array_merge([
@@ -23,7 +29,6 @@ class ImportacionTest extends TestCase
             'identificacion' => '1203574901',
             'fecha_nacimiento' => '1998-05-15',
             'username' => 'JuanP2026',
-            'password' => 'Prueba#2026',
         ], $datos);
     }
 
@@ -142,6 +147,18 @@ class ImportacionTest extends TestCase
 
         $this->assertSame('DUPLICADO', $fila['estado']);
         $this->assertStringContainsString('carga simultánea', $fila['mensajes'][0]);
+    }
+
+    public function test_spec007_ca2_un_lote_con_contrasenas_se_rechaza(): void
+    {
+        $admin = $this->nuevoAdmin();
+
+        $this->comoUsuario($admin)
+            ->postJson('/api/usuarios/importar', ['filas' => [$this->fila(2, ['password' => 'Prueba#2026'])]])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['filas.0.password']);
+
+        $this->assertDatabaseMissing('usuarios', ['username' => 'JuanP2026']);
     }
 
     public function test_un_lote_vacio_se_rechaza(): void

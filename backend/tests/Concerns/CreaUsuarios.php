@@ -39,6 +39,10 @@ trait CreaUsuarios
 
     protected function comoUsuario(User $usuario): static
     {
+        // En pruebas, el guard recuerda al usuario de la solicitud anterior:
+        // al cambiar de identidad hay que olvidarlo.
+        $this->app['auth']->forgetGuards();
+
         $token = $usuario->createToken('test-token');
 
         DB::table('sesiones')->insert([

@@ -14,6 +14,11 @@ return [
         'inactividad_minutos' => (int) env('SESION_INACTIVIDAD_MINUTOS', 30),
     ],
 
+    // Spec 007: vigencia del enlace con el que un usuario importado crea su contraseña.
+    'activacion' => [
+        'horas' => (int) env('ACTIVACION_HORAS', 72),
+    ],
+
     /*
      * Limites de solicitudes (spec 004). "intentos" por "minutos".
      * En produccion con varios servidores, CACHE_STORE debe ser compartido

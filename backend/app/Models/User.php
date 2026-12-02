@@ -20,6 +20,7 @@ class User extends Authenticatable
         'email',
         'password',
         'estado',
+        'activacion_pendiente',
         'intentos_fallidos',
         'bloqueado_at',
         'last_login_at',
@@ -34,6 +35,7 @@ class User extends Authenticatable
         return [
             'password' => 'hashed',
             'estado' => 'boolean',
+            'activacion_pendiente' => 'boolean',
             'bloqueado_at' => 'datetime',
             'last_login_at' => 'datetime',
         ];

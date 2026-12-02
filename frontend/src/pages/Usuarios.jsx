@@ -31,6 +31,33 @@ function Encabezado({ columna, filtros, onOrdenar }) {
   );
 }
 
+/**
+ * Acciones que se confirman antes de ejecutarse. Cada una define su texto y
+ * su efecto; el diálogo es uno solo.
+ */
+const ACCIONES = {
+  eliminar: {
+    titulo: 'Eliminar usuario',
+    mensaje: (u) => `${nombreCompleto(u)} (${u.username}) se eliminará y dejará de aparecer en el listado. Sus sesiones se cerrarán. Si solo quieres impedir su acceso, usa Editar y desmarca "Cuenta activa".`,
+    confirmar: 'Sí, eliminar',
+    peligro: true,
+    ejecutar: (u) => usuariosService.eliminar(u.id),
+  },
+  desbloquear: {
+    titulo: 'Desbloquear cuenta',
+    mensaje: (u) => `${nombreCompleto(u)} (${u.username}) podrá iniciar sesión nuevamente y su contador de intentos fallidos volverá a cero.`,
+    confirmar: 'Sí, desbloquear',
+    ejecutar: (u) => usuariosService.desbloquear(u.id),
+  },
+  // Spec 007: nuevo enlace para una cuenta importada que aún no se activa.
+  reenviarActivacion: {
+    titulo: 'Reenviar enlace de activación',
+    mensaje: (u) => `Se enviará un nuevo enlace a ${u.email} para que ${nombreCompleto(u)} cree su contraseña. El enlace anterior dejará de funcionar.`,
+    confirmar: 'Sí, reenviar',
+    ejecutar: (u) => usuariosService.reenviarActivacion(u.id),
+  },
+};
+
 export default function Usuarios() {
   const { usuario: actual } = useAuth();
   const { filtros, resultado, cargando, error, cambiarFiltro, ordenar, limpiar, recargar } = useUsuarios();
@@ -66,9 +93,7 @@ export default function Usuarios() {
     const { accion, usuario } = confirmacion;
     setProcesando(true);
     try {
-      const respuesta = accion === 'eliminar'
-        ? await usuariosService.eliminar(usuario.id)
-        : await usuariosService.desbloquear(usuario.id);
+      const respuesta = await ACCIONES[accion].ejecutar(usuario);
       setAviso({ tipo: 'success', texto: respuesta.message });
       recargar();
     } catch (err) {
@@ -117,6 +142,7 @@ export default function Usuarios() {
           <option value="activo">Activos</option>
           <option value="inactivo">Inactivos</option>
           <option value="bloqueado">Bloqueados</option>
+          <option value="pendiente">Pendientes de activación</option>
         </select>
 
         <label htmlFor="rol" className="sr-only">Tipo de usuario</label>
@@ -186,6 +212,18 @@ export default function Usuarios() {
                                 <Icon name="unlock" size={16} />
                               </button>
                             )}
+                            {/*u.pendiente_activacion && !u.es_administrador && (
+                              <button
+                                type="button"
+                                hidden
+                                className="icon-btn"
+                                onClick={() => setConfirmacion({ accion: 'reenviarActivacion', usuario: u })}
+                                aria-label={`Reenviar enlace de activación a ${u.username}`}
+                                title="Reenviar enlace de activación"
+                              >
+                                <Icon name="mail" size={16} />
+                              </button>
+                            )*/}
                             <button
                               type="button"
                               className="icon-btn"
@@ -248,12 +286,10 @@ export default function Usuarios() {
 
       <ConfirmDialog
         abierto={Boolean(confirmacion)}
-        titulo={confirmacion?.accion === 'eliminar' ? 'Eliminar usuario' : 'Desbloquear cuenta'}
-        mensaje={confirmacion?.accion === 'eliminar'
-          ? `${confirmacion?.usuario.username} se eliminará y dejará de aparecer en el listado. Sus sesiones se cerrarán. Si solo quieres impedir su acceso, usa Editar y desmarca "Cuenta activa".`
-          : `${confirmacion?.usuario.username} podrá iniciar sesión nuevamente.`}
-        textoConfirmar={confirmacion?.accion === 'eliminar' ? 'Eliminar' : 'Desbloquear'}
-        peligro={confirmacion?.accion === 'eliminar'}
+        titulo={confirmacion ? ACCIONES[confirmacion.accion].titulo : ''}
+        mensaje={confirmacion ? ACCIONES[confirmacion.accion].mensaje(confirmacion.usuario) : ''}
+        textoConfirmar={confirmacion ? ACCIONES[confirmacion.accion].confirmar : ''}
+        peligro={Boolean(confirmacion && ACCIONES[confirmacion.accion].peligro)}
         cargando={procesando}
         onConfirm={confirmar}
         onClose={() => setConfirmacion(null)}

@@ -1,6 +1,6 @@
-nombres,apellidos,identificacion,fecha_nacimiento,username,password
-Luis Miguel,Andrade Castro,0961234570,1994-03-12,LuisA2026,Prueba#2026
-Sofia Elena,Moreira Paz,0972345681,1997-08-25,SofiaM2026,Prueba#2026
-Diego Ivan,Andrade Carrillo,0983456792,,DiegoA2026,Prueba#2026
-Fila Invalida,Sin Formato,1111222233,,usuario,clave
-Repetida Identificacion,Prueba Repetida,0961234570,,OtroU2026,Prueba#2026
+nombres,apellidos,identificacion,fecha_nacimiento,username
+Luis Miguel,Andrade Castro,0961234570,1994-03-12,LuisA2026
+Sofia Elena,Moreira Paz,0972345681,1997-08-25,SofiaM2026
+Diego Ivan,Andrade Carrillo,0983456792,,DiegoA2026
+Fila Invalida,Sin Formato,1111222233,,usuario
+Repetida Identificacion,Prueba Repetida,0961234570,,OtroU2026

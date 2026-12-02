@@ -26,16 +26,19 @@ use Throwable;
  * - Los existentes del lote se precargan en 2 consultas (no 2 por fila).
  * - Los indices unicos de la BD son la ultima garantia ante concurrencia.
  * - Las cuentas importadas siempre son de tipo "Usuario" (spec 002).
+ * - Sin contrasenas (spec 007): cada cuenta queda pendiente de activacion y su
+ *   titular recibe un enlace para crear la suya. El administrador nunca la conoce.
  */
 class ImportacionUsuariosService
 {
-    public const COLUMNAS = ['nombres', 'apellidos', 'identificacion', 'fecha_nacimiento', 'username', 'password'];
+    public const COLUMNAS = ['nombres', 'apellidos', 'identificacion', 'fecha_nacimiento', 'username'];
 
     public const MAX_FILAS_POR_LOTE = 200;
 
     public function __construct(
         private UsuarioService $usuarioService,
         private AuditoriaService $auditoria,
+        private ActivacionCuentaService $activacion,
     ) {}
 
     /**
@@ -43,8 +46,9 @@ class ImportacionUsuariosService
      */
     public function importarFilas(array $filas, User $actor): array
     {
+        // Mismas reglas del formulario, salvo la contraseña: la define el titular.
         $request = new StoreUsuarioRequest();
-        $reglas = $request->rules();
+        $reglas = array_diff_key($request->rules(), ['password' => true]);
         $mensajes = $request->messages();
 
         $filas = array_map(fn (array $fila) => $this->normalizar($fila), $filas);
@@ -77,8 +81,14 @@ class ImportacionUsuariosService
             }
 
             try {
-                $usuario = $this->usuarioService->crear($validador->validated(), $actor);
-                $resultado[] = $base + ['estado' => 'CREADO', 'email' => $usuario->email, 'mensajes' => []];
+                $usuario = $this->usuarioService->crear($validador->validated(), $actor, pendienteActivacion: true);
+                $enviada = $this->activacion->enviar($usuario);
+                $resultado[] = $base + [
+                    'estado' => 'CREADO',
+                    'email' => $usuario->email,
+                    'activacion_enviada' => $enviada,
+                    'mensajes' => $enviada ? [] : ['La cuenta se creó, pero no se pudo enviar el correo de activación. Reenvíalo desde Usuarios.'],
+                ];
             } catch (UniqueConstraintViolationException) {
                 // Carrera con otra carga simultanea: la verificacion previa no
                 // vio el registro, pero el indice unico lo rechazo. No es un

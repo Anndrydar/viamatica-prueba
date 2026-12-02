@@ -74,7 +74,7 @@ Se puede iniciar sesión con el usuario o con el correo.
 php artisan test
 ```
 
-Hay 79 pruebas de integración que usan PostgreSQL real (`viamatica_prueba_test`, ver `phpunit.xml`) con `RefreshDatabase`. Cubren:
+Hay 91 pruebas de integración que usan PostgreSQL real (`viamatica_prueba_test`, ver `phpunit.xml`) con `RefreshDatabase`. Cubren:
 
 | Archivo | Casos |
 |---|---|
@@ -165,6 +165,7 @@ Todas las rutas usan el prefijo `/api`. Las rutas autenticadas requieren `Author
 | PUT | `/usuarios/{id}` | Admin (no a otro admin) o propietario (campos limitados) | Editar |
 | DELETE | `/usuarios/{id}` | Admin (no a otro admin ni a sí mismo) | Eliminación lógica |
 | POST | `/usuarios/{id}/desbloquear` | Admin | Desbloqueo |
+| POST | `/usuarios/{id}/reenviar-activacion` | Admin | Nuevo enlace de activación para una cuenta importada ([spec 007](../specs/007-activacion-sin-contrasenas-en-csv/spec.md)) |
 | POST | `/usuarios/importar` | Admin | Carga masiva CSV |
 | GET | `/dashboard` | Admin | Indicadores |
 
@@ -249,13 +250,14 @@ Solo para el administrador. **El archivo se lee y se valida en el navegador; el 
 **Flujo en 3 pasos (frontend):**
 1. **Seleccionar:** se interpreta el CSV en el navegador (separador `,` o `;`, comillas, BOM, hasta 1000 filas y 2 MB).
 2. **Revisar:** cada fila se valida con las mismas reglas del formulario y se marcan las repetidas dentro del archivo, con el número de línea. El usuario ve los errores **antes** de enviar.
-3. **Resultado:** solo las filas válidas se envían como JSON, en lotes de 200 con barra de progreso. Si un lote recibe 429, se espera `retry_after` y se reintenta. Las filas no creadas se pueden descargar como CSV con el motivo.
+3. **Resultado:** solo las filas válidas se envían como JSON (**sin contraseñas**), en lotes de 200 con barra de progreso. Si un lote recibe 429, se espera `retry_after` y se reintenta. Las filas no creadas se pueden descargar como CSV con el motivo.
 
 **Contrato:** `POST /api/usuarios/importar` con `{ "filas": [ { "fila": 2, "nombres": "…", … } ] }` (1 a 200 filas). Responde el resultado por fila: `CREADO`, `DUPLICADO` o `ERROR`.
 
 **Estrategia de persistencia (backend):**
 1. **El servidor no confía en el cliente:** vuelve a validar cada fila con las reglas de `StoreUsuarioRequest`.
 2. Cada fila válida se guarda en **su propia transacción** reutilizando `UsuarioService::crear`, que genera el correo con bloqueo, asigna el tipo "Usuario" y registra la auditoría. Un error en una fila no revierte las demás.
+   **Sin contraseñas** ([spec 007](../specs/007-activacion-sin-contrasenas-en-csv/spec.md)): el CSV no las lleva (si el archivo trae la columna `password`, el navegador la descarta y el API rechaza cualquier lote que la incluya). Cada cuenta queda **pendiente de activación** con una contraseña aleatoria que nadie conoce, y su titular recibe un enlace de un solo uso (72 h) para crear la suya. Una cuenta pendiente no puede ingresar y no acumula intentos fallidos. El administrador puede reenviar el enlace.
 3. **Idempotencia:** si la identificación o el username ya existen (incluidos los eliminados lógicamente), la fila se marca `DUPLICADO` y no se inserta. Reprocesar el mismo archivo no crea registros repetidos.
 4. Los existentes de cada lote se precargan en **2 consultas**, no 2 por fila.
 5. Los índices únicos de la BD garantizan la unicidad si dos importaciones corren en paralelo.
@@ -350,7 +352,7 @@ Estrategia:
 - **Bloqueo malicioso:** cualquiera que conozca un username puede bloquear la cuenta con 3 intentos. Se mitiga con el rate limit y el desbloqueo por administrador; una mejora sería un captcha o un bloqueo temporal progresivo.
 - **El mensaje 423 revela que la cuenta existe y está bloqueada.** Es un intercambio aceptado entre usabilidad y enumeración.
 - **Token en `sessionStorage`:** es vulnerable si hubiera XSS. Una alternativa es Sanctum en modo SPA con cookies `HttpOnly` (requiere el mismo dominio).
-- **Contraseñas en el CSV:** viajan en texto plano dentro del archivo. Lo recomendable es generarlas aleatoriamente y forzar la recuperación en el primer ingreso.
+- **Contraseñas en el CSV (resuelto en la spec 007):** la carga masiva ya no recibe contraseñas; cada titular crea la suya con un enlace de activación. El envío de correos es síncrono; con importaciones grandes conviene pasarlo a una cola (`ShouldQueue`).
 - **Rate limit en caché local:** con varios servidores se debe usar Redis.
 
 **Limitaciones y pendientes**

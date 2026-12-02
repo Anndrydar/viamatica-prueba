@@ -31,7 +31,8 @@ class ImportarUsuariosRequest extends FormRequest
             'filas.*.identificacion' => ['nullable', 'string', 'max:50'],
             'filas.*.fecha_nacimiento' => ['nullable', 'string', 'max:20'],
             'filas.*.username' => ['nullable', 'string', 'max:255'],
-            'filas.*.password' => ['nullable', 'string', 'max:255'],
+            // Spec 007: el lote nunca trae contraseñas; las crea cada titular.
+            'filas.*.password' => ['prohibited'],
         ];
     }
 
@@ -42,6 +43,7 @@ class ImportarUsuariosRequest extends FormRequest
         return [
             'filas.required' => 'No se recibieron filas para procesar.',
             'filas.max' => "Cada lote admite como máximo {$max} filas.",
+            'filas.*.password.prohibited' => 'La carga masiva no admite contraseñas: cada usuario crea la suya con el enlace de activación.',
         ];
     }
 }

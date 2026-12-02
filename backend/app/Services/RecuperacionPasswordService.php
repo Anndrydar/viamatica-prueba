@@ -68,6 +68,23 @@ class RecuperacionPasswordService
         }
     }
 
+    /**
+     * Spec 007 (RF-10): consulta, sin modificar nada, si un enlace de
+     * recuperacion o activacion sigue vigente. La misma condicion que usa
+     * restablecer(): token correcto, sin usar y no vencido.
+     */
+    public function enlaceVigente(string $email, string $token): bool
+    {
+        $usuarioId = User::where('email', $email)->value('id');
+
+        return $usuarioId !== null && DB::table('recuperaciones_password')
+            ->where('usuario_id', $usuarioId)
+            ->where('token_hash', hash('sha256', $token))
+            ->whereNull('usado_at')
+            ->where('expira_at', '>', now())
+            ->exists();
+    }
+
     public function restablecer(
         string $email,
         string $token,
@@ -81,7 +98,7 @@ class RecuperacionPasswordService
 
             if (!$usuario) {
                 throw ValidationException::withMessages([
-                    'token' => 'El enlace de recuperación no es válido o ha vencido.',
+                    'token' => 'El enlace no es válido, ya se usó o venció.',
                 ]);
             }
 
@@ -95,13 +112,31 @@ class RecuperacionPasswordService
 
             if (!$recuperacion) {
                 throw ValidationException::withMessages([
-                    'token' => 'El enlace de recuperación no es válido o ha vencido.',
+                    'token' => 'El enlace no es válido, ya se usó o venció.',
                 ]);
             }
 
-            // Actualizar contraseña.
+            // Actualizar contraseña. Si la cuenta era importada y estaba pendiente,
+            // el titular acaba de crear su contraseña: queda activada (spec 007).
+            $seActiva = $usuario->activacion_pendiente;
             $usuario->password = $password;
+            $usuario->activacion_pendiente = false;
             $usuario->save();
+
+            if ($seActiva) {
+                DB::table('auditorias')->insert([
+                    'actor_usuario_id' => $usuario->id,
+                    'usuario_afectado_id' => $usuario->id,
+                    'accion' => 'CUENTA_ACTIVADA',
+                    'entidad' => 'usuarios',
+                    'entidad_id' => $usuario->id,
+                    'resultado' => 'EXITOSO',
+                    'descripcion' => 'El titular creó su contraseña y activó su cuenta importada.',
+                    'ip' => null,
+                    'user_agent' => 'API',
+                    'created_at' => now(),
+                ]);
+            }
 
             // Marcar token como utilizado.
             DB::table('recuperaciones_password')

@@ -1,12 +1,32 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { erroresDeCampo } from '../api/client';
 import { authService } from '../services/authService';
-import { Alert, Button, PasswordField } from '../components/ui';
+import { Alert, Button, Loading, PasswordField } from '../components/ui';
 import ReglasPassword from '../components/ReglasPassword';
 import { passwordValida } from '../utils/validaciones';
 
-export default function RestablecerPassword() {
+// Spec 007: la misma pantalla sirve para recuperar y para activar una cuenta
+// importada (mismo endpoint y mismo token de un solo uso); cambian los textos.
+const TEXTOS = {
+  recuperacion: {
+    titulo: 'Nueva contraseña',
+    intro: null,
+    boton: 'Guardar contraseña',
+    listo: 'Tu contraseña se actualizó. Por seguridad se cerraron tus sesiones abiertas.',
+    invalido: 'Este enlace ya se usó o venció. Si ya cambiaste tu contraseña, inicia sesión. Si no, solicita un nuevo enlace.',
+  },
+  activacion: {
+    titulo: 'Activa tu cuenta',
+    intro: 'Crea tu contraseña para empezar a usar el sistema. Solo tú la conocerás.',
+    boton: 'Crear contraseña y activar',
+    listo: 'Tu cuenta está activa. Ya puedes iniciar sesión con tu usuario y tu nueva contraseña.',
+    invalido: 'Este enlace ya se usó o venció. Si ya activaste tu cuenta, inicia sesión. Si no, pide al administrador que te lo reenvíe o solicita un nuevo enlace.',
+  },
+};
+
+export default function RestablecerPassword({ modo = 'recuperacion' }) {
+  const textos = TEXTOS[modo];
   const [params] = useSearchParams();
   const token = params.get('token') ?? '';
   const email = params.get('email') ?? '';
@@ -18,7 +38,21 @@ export default function RestablecerPassword() {
   const [listo, setListo] = useState(false);
   const [enviando, setEnviando] = useState(false);
 
-  const enlaceInvalido = !token || !email;
+  // RF-10: antes de mostrar el formulario se pregunta si el enlace sigue
+  // vigente, para no pedir la contraseña con un enlace ya usado o vencido.
+  const [vigencia, setVigencia] = useState(token && email ? 'verificando' : 'invalido');
+
+  useEffect(() => {
+    if (!token || !email) return;
+    let activo = true;
+    authService.verificarEnlace({ email, token })
+      .then((valido) => activo && setVigencia(valido ? 'valido' : 'invalido'))
+      // Sin respuesta (red, límite): se muestra el formulario; el servidor valida al enviar.
+      .catch(() => activo && setVigencia('valido'));
+    return () => { activo = false; };
+  }, [email, token]);
+
+  const enlaceInvalido = vigencia === 'invalido';
 
   const enviar = async (e) => {
     e.preventDefault();
@@ -51,25 +85,22 @@ export default function RestablecerPassword() {
   return (
     <main className="auth">
       <section className="auth__card" aria-labelledby="titulo-restablecer">
-        <h1 id="titulo-restablecer">Nueva contraseña</h1>
+        <h1 id="titulo-restablecer">{textos.titulo}</h1>
+        {textos.intro && !listo && <p className="muted">{textos.intro}</p>}
 
-        {enlaceInvalido && (
-          <Alert tipo="error">El enlace no es válido. Solicita uno nuevo.</Alert>
-        )}
+        {vigencia === 'verificando' && <Loading texto="Verificando el enlace…" />}
 
-        {listo && (
-          <Alert tipo="success">
-            Tu contraseña se actualizó. Por seguridad se cerraron tus sesiones abiertas.
-          </Alert>
-        )}
+        {enlaceInvalido && !listo && <Alert tipo="error">{textos.invalido}</Alert>}
 
-        {!enlaceInvalido && !listo && (
+        {listo && <Alert tipo="success">{textos.listo}</Alert>}
+
+        {vigencia === 'valido' && !listo && (
           <>
             <p className="muted">Para <strong>{email}</strong></p>
             <Alert tipo="error">{error}</Alert>
             <form onSubmit={enviar} noValidate className="stack">
               <PasswordField
-                label="Nueva contraseña"
+                label={modo === 'activacion' ? 'Tu contraseña' : 'Nueva contraseña'}
                 autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -85,15 +116,20 @@ export default function RestablecerPassword() {
                 error={errores.password_confirmation}
               />
               <Button type="submit" loading={enviando} className="btn btn--primary btn--block">
-                Guardar contraseña
+                {textos.boton}
               </Button>
             </form>
           </>
         )}
 
-        <Link to={enlaceInvalido ? '/recuperar-password' : '/login'} className="link auth__link">
-          {enlaceInvalido ? 'Solicitar un nuevo enlace' : 'Ir al inicio de sesión'}
-        </Link>
+        {enlaceInvalido && !listo ? (
+          <div className="stack">
+            <Link to="/login" className="btn btn--primary btn--block">Ir al inicio de sesión</Link>
+            <Link to="/recuperar-password" className="link auth__link">¿No tienes contraseña? Solicitar un nuevo enlace</Link>
+          </div>
+        ) : (
+          <Link to="/login" className="link auth__link">Ir al inicio de sesión</Link>
+        )}
       </section>
     </main>
   );

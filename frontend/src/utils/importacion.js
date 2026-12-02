@@ -1,12 +1,15 @@
 import { parsearCsv } from './csv';
-import { identificacionValida, passwordValida, usernameValido } from './validaciones';
+import { identificacionValida, usernameValido } from './validaciones';
 
 /**
  * Reglas de la carga masiva en el navegador (spec 003).
  * Son las mismas del formulario y del backend; el servidor vuelve a validar.
  */
-export const COLUMNAS = ['nombres', 'apellidos', 'identificacion', 'fecha_nacimiento', 'username', 'password'];
-export const COLUMNAS_OBLIGATORIAS = ['nombres', 'apellidos', 'identificacion', 'username', 'password'];
+// Spec 007: sin contraseñas. Cada usuario crea la suya con su enlace de activación.
+export const COLUMNAS = ['nombres', 'apellidos', 'identificacion', 'fecha_nacimiento', 'username'];
+export const COLUMNAS_OBLIGATORIAS = ['nombres', 'apellidos', 'identificacion', 'username'];
+// Columnas que se descartan en el navegador y nunca se envían.
+export const COLUMNAS_DESCARTADAS = ['password', 'contraseña', 'clave'];
 export const MAX_FILAS = 1000;
 export const MAX_BYTES = 2 * 1024 * 1024;
 export const TAMANO_LOTE = 200;
@@ -49,10 +52,6 @@ export function validarFila(datos) {
     errores.push('El username debe tener de 8 a 20 letras o números, con una mayúscula y un número.');
   }
 
-  if (!passwordValida(datos.password)) {
-    errores.push('La contraseña necesita 8 caracteres, una mayúscula, un signo y no tener espacios.');
-  }
-
   return errores;
 }
 
@@ -61,6 +60,7 @@ export function validarFila(datos) {
  *
  * @returns {{
  *   columnasFaltantes: string[],
+ *   columnasDescartadas: string[],
  *   excedeMaximo: boolean,
  *   filas: { linea: number, datos: object, estado: 'VALIDA'|'ERROR'|'DUPLICADA', mensajes: string[] }[]
  * }}
@@ -68,9 +68,10 @@ export function validarFila(datos) {
 export function analizarCsv(texto) {
   const { cabecera, filas } = parsearCsv(texto);
   const columnasFaltantes = COLUMNAS_OBLIGATORIAS.filter((c) => !cabecera.includes(c));
+  const columnasDescartadas = cabecera.filter((c) => COLUMNAS_DESCARTADAS.includes(c));
 
   if (columnasFaltantes.length || filas.length === 0) {
-    return { columnasFaltantes, excedeMaximo: false, filas: [] };
+    return { columnasFaltantes, columnasDescartadas, excedeMaximo: false, filas: [] };
   }
 
   const indices = Object.fromEntries(COLUMNAS.map((c) => [c, cabecera.indexOf(c)]));
@@ -97,7 +98,7 @@ export function analizarCsv(texto) {
     return { linea, datos, estado: errores.length ? 'ERROR' : 'VALIDA', mensajes: errores };
   });
 
-  return { columnasFaltantes, excedeMaximo: filas.length > MAX_FILAS, filas: analizadas };
+  return { columnasFaltantes, columnasDescartadas, excedeMaximo: filas.length > MAX_FILAS, filas: analizadas };
 }
 
 /**

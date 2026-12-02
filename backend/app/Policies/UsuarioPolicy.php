@@ -45,6 +45,15 @@ class UsuarioPolicy
             && !$usuario->esAdministrador();
     }
 
+    /**
+     * Spec 007: reenviar el enlace de activacion. Misma regla que desbloquear:
+     * un administrador gestiona cuentas comunes, no las de otros administradores.
+     */
+    public function reenviarActivacion(User $actor, User $usuario): bool
+    {
+        return $actor->esAdministrador() && !$usuario->esAdministrador();
+    }
+
     public function desbloquear(User $actor, User $usuario): bool
     {
         return $actor->esAdministrador() && !$usuario->esAdministrador();

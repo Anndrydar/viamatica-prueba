@@ -20,7 +20,7 @@ class ListarUsuariosRequest extends FormRequest
     {
         return [
             'buscar' => ['nullable', 'string', 'max:100'],
-            'estado' => ['nullable', Rule::in(['activo', 'inactivo', 'bloqueado'])],
+            'estado' => ['nullable', Rule::in(['activo', 'inactivo', 'bloqueado', 'pendiente'])],
             'rol' => ['nullable', 'string', 'max:50'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
             'page' => ['sometimes', 'integer', 'min:1'],

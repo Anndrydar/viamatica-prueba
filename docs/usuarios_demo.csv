@@ -1,7 +1,7 @@
-nombres,apellidos,identificacion,fecha_nacimiento,username,password
-Andrea Lucia,Salazar Mena,0951827364,1996-04-18,AndreaS2026,Prueba#2026
-Andres Felipe,Salazar Mora,0962738415,1993-11-02,AndresS2026,Prueba#2026
-Valeria Sofia,Intriago Cevallos,0973849526,1999-07-25,ValeriaI2026,Prueba#2026
-Fila Con,Errores Varios,123,,usuario,clave
-Repetido En,Archivo Demo,0951827364,,RepetidoA2026,Prueba#2026
-Juan Alberto,Piguave Loor,1203574901,1998-05-15,OtroJuan2026,Prueba#2026
+nombres,apellidos,identificacion,fecha_nacimiento,username
+Andrea Lucia,Salazar Mena,0951827364,1996-04-18,AndreaS2026
+Andres Felipe,Salazar Mora,0962738415,1993-11-02,AndresS2026
+Valeria Sofia,Intriago Cevallos,0973849526,1999-07-25,ValeriaI2026
+Fila Con,Errores Varios,123,,usuario
+Repetido En,Archivo Demo,0951827364,,RepetidoA2026
+Juan Alberto,Piguave Loor,1203574901,1998-05-15,OtroJuan2026

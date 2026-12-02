@@ -26,6 +26,8 @@ export default function App() {
 
         {/* Accesible con o sin sesión: llega desde el correo. */}
         <Route path="/restablecer-password" element={<RestablecerPassword />} />
+        {/* Spec 007: enlace del correo de activación de cuentas importadas. */}
+        <Route path="/activar-cuenta" element={<RestablecerPassword modo="activacion" />} />
 
         <Route element={<RutaProtegida />}>
           <Route element={<Layout />}>

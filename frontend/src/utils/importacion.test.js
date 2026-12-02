@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { analizarCsv, enLotes, validarFila } from './importacion';
+import { aFilaApi, analizarCsv, enLotes, validarFila } from './importacion';
 
 const CABECERA = 'nombres,apellidos,identificacion,fecha_nacimiento,username,password';
 const valida = 'Juan Alberto,Piguave Loor,1203574901,1998-05-15,JuanP2026,Prueba#2026';
@@ -22,7 +22,7 @@ describe('analizarCsv (spec 003)', () => {
     expect(filas[0]).toMatchObject({ linea: 2, estado: 'VALIDA', mensajes: [] });
     expect(filas[1].linea).toBe(3);
     expect(filas[1].estado).toBe('ERROR');
-    expect(filas[1].mensajes.length).toBeGreaterThanOrEqual(3);
+    expect(filas[1].mensajes.length).toBeGreaterThanOrEqual(2);
   });
 
   it('detecta identificación y username repetidos dentro del archivo', () => {
@@ -59,10 +59,31 @@ describe('analizarCsv (spec 003)', () => {
   });
 });
 
+describe('sin contraseñas (spec 007)', () => {
+  it('CA-1: descarta la columna password y no la incluye en los datos', () => {
+    const { columnasDescartadas, filas } = analizarCsv([CABECERA, valida].join('\n'));
+
+    expect(columnasDescartadas).toEqual(['password']);
+    expect(filas[0].estado).toBe('VALIDA');
+    expect(filas[0].datos).not.toHaveProperty('password');
+    expect(JSON.stringify(aFilaApi(filas[0]))).not.toContain('Prueba#2026');
+  });
+
+  it('acepta un CSV que ya no trae la columna password', () => {
+    const { columnasFaltantes, filas } = analizarCsv([
+      'nombres,apellidos,identificacion,fecha_nacimiento,username',
+      'Juan Alberto,Piguave Loor,1203574901,1998-05-15,JuanP2026',
+    ].join('\n'));
+
+    expect(columnasFaltantes).toEqual([]);
+    expect(filas[0].estado).toBe('VALIDA');
+  });
+});
+
 describe('validarFila', () => {
   it('rechaza identificaciones con cuatro dígitos iguales seguidos', () => {
     const errores = validarFila({
-      nombres: 'Juan', apellidos: 'Loor', identificacion: '1111222233', username: 'JuanP2026', password: 'Prueba#2026',
+      nombres: 'Juan', apellidos: 'Loor', identificacion: '1111222233', username: 'JuanP2026',
     });
 
     expect(errores).toEqual(['La identificación debe tener 10 dígitos, sin cuatro iguales seguidos.']);

@@ -6,8 +6,9 @@ import { useImportacion } from '../hooks/useImportacion';
 import { generarCsv } from '../utils/csv';
 import { COLUMNAS } from '../utils/importacion';
 
+// Spec 007: sin contraseñas; cada usuario crea la suya con su enlace.
 const PLANTILLA = generarCsv(COLUMNAS, [
-  ['Juan Alberto', 'Piguave Loor', '1203574901', '1998-05-15', 'JuanP2026', 'Prueba#2026'],
+  ['Juan Alberto', 'Piguave Loor', '1203574901', '1998-05-15', 'JuanP2026'],
 ]);
 
 const ESTADOS = {
@@ -78,7 +79,12 @@ function TablaFilas({ filas, conDatos }) {
                 <td data-label="Usuario">{datos.username || '—'}</td>
                 <td data-label="Estado"><Badge tipo={ESTADOS[f.estado].tipo}>{ESTADOS[f.estado].texto}</Badge></td>
                 <td data-label="Detalle">
-                  {f.estado === 'CREADO' && <span className="cell-sub">{f.email}</span>}
+                  {f.estado === 'CREADO' && (
+                    <span className="cell-sub">
+                      {f.email}
+                      {f.activacion_enviada && ' · enlace de activación enviado'}
+                    </span>
+                  )}
                   {f.estado === 'VALIDA' && <span className="cell-sub">Sin observaciones</span>}
                   {f.mensajes?.length > 0 && (
                     <ul className={f.estado === 'ERROR' ? 'errors' : 'notes'}>
@@ -136,8 +142,8 @@ export default function Importar() {
               </button>
             </p>
             <p className="muted small">
-              Columnas: nombres, apellidos, identificacion, username, password y, opcional, fecha_nacimiento (AAAA-MM-DD).
-              Máximo {importacion.maxFilas} filas.
+              Columnas: nombres, apellidos, identificacion, username y, opcional, fecha_nacimiento (AAAA-MM-DD).
+              Máximo {importacion.maxFilas} filas. No incluyas contraseñas.
             </p>
             <input
               ref={input}
@@ -156,6 +162,9 @@ export default function Importar() {
 
           <p className="muted small">
             <Icon name="check" size={14} /> El archivo se lee en tu navegador: no se sube al servidor. Solo se envían las filas válidas, después de que las revises.
+          </p>
+          <p className="muted small">
+            <Icon name="check" size={14} /> Cada persona recibirá un correo para crear su propia contraseña. Nadie más la conocerá, ni siquiera tú.
           </p>
           <Link to="/usuarios" className="link small">Volver a usuarios</Link>
         </section>
@@ -183,6 +192,15 @@ export default function Importar() {
             </div>
             <div className="stat"><span className="stat__label">Repetidas en el archivo</span><span className="stat__value">{conteo('DUPLICADA')}</span></div>
           </div>
+
+          {analisis.columnasDescartadas.length > 0 && (
+            <div className="card__body">
+              <Alert tipo="info">
+                Tu archivo trae la columna <strong>{analisis.columnasDescartadas.join(', ')}</strong>: se descartó y no se enviará.
+                Cada persona creará su contraseña con el enlace de activación que recibirá por correo.
+              </Alert>
+            </div>
+          )}
 
           {analisis.excedeMaximo && (
             <div className="card__body">

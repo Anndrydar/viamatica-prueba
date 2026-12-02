@@ -827,6 +827,7 @@ td[data-label='Estado'] .badge,
 .list .badge { margin-left: 0; }
 
 .badge--activo { background: var(--success-soft); color: var(--success); }
+.badge--pendiente { background: var(--warning-soft); color: var(--warning); }
 .badge--inactivo { background: var(--bg); color: var(--text-muted); border: 1px solid var(--border); }
 .badge--bloqueado { background: var(--danger-soft); color: var(--danger); }
 .badge--neutral { background: var(--accent-soft); color: var(--accent); }

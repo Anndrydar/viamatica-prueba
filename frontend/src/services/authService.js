@@ -16,4 +16,8 @@ export const authService = {
 
   restablecerPassword: (datos) =>
     api('/restablecer-password', { method: 'POST', body: datos }),
+
+  // Spec 007 (RF-10): ¿el enlace sigue vigente? Solo consulta, no lo consume.
+  verificarEnlace: ({ email, token }) =>
+    api('/verificar-enlace', { method: 'POST', body: { email, token } }).then((r) => r.valido),
 };

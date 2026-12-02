@@ -74,6 +74,26 @@ class AuthService
                 ];
             }
 
+            // Cuenta importada que su titular aún no activa (spec 007): nadie conoce
+            // su contraseña. Mismo mensaje genérico (no revela que existe) y sin
+            // sumar intentos, para que nadie pueda bloquearla antes de activarse.
+            if ($user->activacion_pendiente) {
+                $this->registrarAuditoria(
+                    null,
+                    $user->id,
+                    'LOGIN_RECHAZADO',
+                    'usuarios',
+                    'PENDIENTE_ACTIVACION',
+                    'Intento de acceso a una cuenta pendiente de activación',
+                    $request
+                );
+
+                return [
+                    'status' => 401,
+                    'message' => 'Credenciales incorrectas.',
+                ];
+            }
+
             // Contraseña incorrecta.
             if (!Hash::check($validated['password'], $user->password)) {
 

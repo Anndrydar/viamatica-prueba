@@ -18,6 +18,8 @@ class UsuarioResource extends JsonResource
             'email' => $this->email,
             'estado' => $this->estado,
             'bloqueado' => $this->bloqueado_at !== null,
+            // Spec 007: cuenta importada cuyo titular aún no crea su contraseña.
+            'pendiente_activacion' => (bool) $this->activacion_pendiente,
             'bloqueado_at' => $this->bloqueado_at?->toIso8601String(),
             'intentos_fallidos' => $this->intentos_fallidos,
             'last_login_at' => $this->last_login_at?->toIso8601String(),

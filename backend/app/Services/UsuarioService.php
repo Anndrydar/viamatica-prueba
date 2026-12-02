@@ -7,6 +7,7 @@ use App\Models\Role;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class UsuarioService
 {
@@ -37,7 +38,8 @@ class UsuarioService
                         });
                 });
             })
-            ->when(($filtros['estado'] ?? null) === 'activo', fn ($q) => $q->where('estado', true)->whereNull('bloqueado_at'))
+            ->when(($filtros['estado'] ?? null) === 'activo', fn ($q) => $q->where('estado', true)->whereNull('bloqueado_at')->where('activacion_pendiente', false))
+            ->when(($filtros['estado'] ?? null) === 'pendiente', fn ($q) => $q->where('activacion_pendiente', true))
             ->when(($filtros['estado'] ?? null) === 'inactivo', fn ($q) => $q->where('estado', false))
             ->when(($filtros['estado'] ?? null) === 'bloqueado', fn ($q) => $q->whereNotNull('bloqueado_at'))
             ->when(!empty($filtros['rol']), fn ($q) => $q->whereHas(
@@ -60,9 +62,14 @@ class UsuarioService
      * El correo se genera dentro de la misma transaccion con un advisory lock,
      * por lo que dos solicitudes concurrentes no obtienen el mismo correo.
      */
-    public function crear(array $datos, ?User $actor = null): User
+    /**
+     * Con $pendienteActivacion (carga masiva, spec 007) la cuenta se crea con
+     * una contraseña aleatoria que nadie conoce: el titular define la suya
+     * desde el enlace de activación.
+     */
+    public function crear(array $datos, ?User $actor = null, bool $pendienteActivacion = false): User
     {
-        return DB::transaction(function () use ($datos, $actor) {
+        return DB::transaction(function () use ($datos, $actor, $pendienteActivacion) {
             $email = $this->generadorCorreo->generar($datos['nombres'], $datos['apellidos']);
 
             $persona = Persona::create([
@@ -76,8 +83,9 @@ class UsuarioService
                 'persona_id' => $persona->id,
                 'username' => $datos['username'],
                 'email' => $email,
-                'password' => $datos['password'],
+                'password' => $pendienteActivacion ? Str::random(48) : $datos['password'],
                 'estado' => true,
+                'activacion_pendiente' => $pendienteActivacion,
             ]);
 
             $rol = Role::firstOrCreate(
@@ -89,7 +97,11 @@ class UsuarioService
             $this->auditoria->registrar(
                 $actor ? 'USUARIO_CREADO' : 'USUARIO_REGISTRADO',
                 'EXITOSO',
-                $actor ? 'Usuario creado por un administrador.' : 'Registro publico de usuario.',
+                match (true) {
+                    $pendienteActivacion => 'Usuario importado; pendiente de activación por su titular.',
+                    (bool) $actor => 'Usuario creado por un administrador.',
+                    default => 'Registro publico de usuario.',
+                },
                 $actor?->id,
                 $usuario->id,
             );
