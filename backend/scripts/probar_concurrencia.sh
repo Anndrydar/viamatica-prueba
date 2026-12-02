@@ -14,11 +14,28 @@
 # Uso:
 #   bash scripts/probar_concurrencia.sh [URL_API] [N]
 #   bash scripts/probar_concurrencia.sh http://localhost:8000/api 5
+#
+# Windows (el servidor de PHP no admite workers): levantar varias instancias
+# sobre la misma BD y pasar sus URLs separadas por coma; las solicitudes se
+# reparten entre ellas y llegan realmente en paralelo.
+#   bash scripts/probar_concurrencia.sh http://127.0.0.1:8001/api,http://127.0.0.1:8002/api,http://127.0.0.1:8003/api 3
 
 set -u
 
-API="${1:-http://localhost:8000/api}"
+IFS=',' read -r -a APIS <<< "${1:-http://localhost:8000/api}"
+API="${APIS[0]}"
 N="${2:-5}"
+
+# URL del servidor que atiende la solicitud numero $1 (reparto circular).
+api_para() {
+  echo "${APIS[$(( ($1 - 1) % ${#APIS[@]} ))]}"
+}
+
+# Resume codigos HTTP ("1 200  2 409"). Quita el \r que agrega curl en Windows.
+resumir_codigos() {
+  cat "$@" | tr -d '\r' | sort | uniq -c | tr -s ' ' | tr '\n' ' '
+}
+
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
@@ -37,7 +54,7 @@ identificacion() {
   done
 }
 
-echo "API: $API   Solicitudes simultaneas: $N"
+echo "API: ${APIS[*]}   Solicitudes simultaneas: $N"
 echo
 
 # ---------------------------------------------------------------------------
@@ -46,7 +63,7 @@ echo "1) $N registros simultaneos de 'Jose Perez Gomez'"
 for i in $(seq 1 "$N"); do
   cuerpo=$(printf '{"nombres":"Jose","apellidos":"Perez Gomez","identificacion":"%s","username":"Conc%s%sA","password":"Prueba#2026"}' \
     "$(identificacion)" "$SUFIJO" "$i")
-  curl -s -o "$TMP/registro_$i.json" -w "%{http_code}\n" -X POST "$API/registro" "${HEADERS[@]}" -d "$cuerpo" \
+  curl -s -o "$TMP/registro_$i.json" -w "%{http_code}\n" -X POST "$(api_para "$i")/registro" "${HEADERS[@]}" -d "$cuerpo" \
     > "$TMP/registro_$i.code" &
 done
 wait
@@ -55,7 +72,7 @@ correos=$(grep -ho '"email":"[^"]*"' "$TMP"/registro_*.json | cut -d'"' -f4 | so
 creados=$(echo "$correos" | grep -c @)
 distintos=$(echo "$correos" | sort -u | grep -c @)
 
-echo "   Codigos HTTP: $(cat "$TMP"/registro_*.code | sort | uniq -c | tr -s ' ' | tr '\n' ' ')"
+echo "   Codigos HTTP: $(resumir_codigos "$TMP"/registro_*.code)"
 echo "   Correos: $(echo $correos)"
 if [ "$creados" -eq "$distintos" ] && [ "$creados" -gt 0 ]; then
   echo "   OK: $creados correos creados, todos distintos."
@@ -69,13 +86,13 @@ USUARIO="Conc${SUFIJO}1A"
 echo "2) $N logins simultaneos del usuario $USUARIO"
 
 for i in $(seq 1 "$N"); do
-  curl -s -o "$TMP/login_$i.json" -w "%{http_code}\n" -X POST "$API/login" "${HEADERS[@]}" \
+  curl -s -o "$TMP/login_$i.json" -w "%{http_code}\n" -X POST "$(api_para "$i")/login" "${HEADERS[@]}" \
     -d "{\"login\":\"$USUARIO\",\"password\":\"Prueba#2026\"}" > "$TMP/login_$i.code" &
 done
 wait
 
-exitosos=$(cat "$TMP"/login_*.code | grep -c '^200$')
-echo "   Codigos HTTP: $(cat "$TMP"/login_*.code | sort | uniq -c | tr -s ' ' | tr '\n' ' ')"
+exitosos=$(cat "$TMP"/login_*.code | tr -d '\r' | grep -c '^200$')
+echo "   Codigos HTTP: $(resumir_codigos "$TMP"/login_*.code)"
 if [ "$exitosos" -eq 1 ]; then
   echo "   OK: solo un inicio de sesion fue aceptado; el resto recibio 409."
 else

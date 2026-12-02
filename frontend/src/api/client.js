@@ -1,3 +1,7 @@
+// Desarrollo: '/api' (el proxy de Vite lo envia a Laravel).
+// Produccion: URL completa del backend, p. ej. https://api.midominio.com/api
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '');
+
 const TOKEN_KEY = 'vp_token';
 const EXPIRA_KEY = 'vp_expira';
 
@@ -47,7 +51,7 @@ export async function api(path, { method = 'GET', body, params, signal } = {}) {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  let url = `/api${path}`;
+  let url = `${API_BASE}${path}`;
   if (params) {
     const query = new URLSearchParams(
       Object.entries(params).filter(([, v]) => v !== '' && v !== null && v !== undefined),
