@@ -1,6 +1,6 @@
 # 004 · Límite de solicitudes (rate limiting)
 
-**Estado:** Aprobada · **Origen:** revisión de la sustentación
+**Estado:** Implementada · **Origen:** revisión de la sustentación
 
 ## Problema
 
@@ -23,6 +23,7 @@ Existen límites en el login, la recuperación, el registro y la importación, p
 | `login` | IP | 20 por minuto | Un atacante probando muchas cuentas |
 | `recuperacion` | correo + IP | 3 cada 15 minutos | Evitar el envío masivo de correos a una persona |
 | `recuperacion` | IP | 10 por minuto | Barrido de correos |
+| `restablecer` | IP | 10 por minuto | Adivinar tokens de recuperación por fuerza bruta |
 | `registro` | IP | 10 por minuto | Creación masiva de cuentas |
 | `importacion` | usuario | 20 por minuto | 1000 filas = 5 lotes; deja margen para reintentos |
 | `api` | usuario (autenticado) o IP | 120 / 60 por minuto | Límite general del resto del API |
@@ -43,15 +44,15 @@ Existen límites en el login, la recuperación, el registro y la importación, p
 ## Plan técnico
 
 - `config/seguridad.php` con los valores y `env()`.
-- `AppServiceProvider`: limitadores con `Limit::perMinute()` / `perMinutes()` y una respuesta común (`respuestaLimite()`) que arma el JSON, las cabeceras y el log.
+- `RateLimitServiceProvider` (proveedor dedicado): limitadores con `Limit::perMinutes()` y una respuesta común que arma el JSON, las cabeceras y el log. `bootstrap/app.php` mantiene un respaldo con el mismo formato.
 - `routes/api.php`: `throttle:api` en el grupo general y los limitadores específicos por ruta.
 - Frontend: `ApiError.retryAfter`, hook `useCuentaRegresiva`.
 - En producción con varios servidores, la caché del limitador debe ser compartida (Redis o base de datos), nunca `file` ni `array`.
 
 ## Tareas
 
-- [ ] `config/seguridad.php` y variables en `.env.example`.
-- [ ] Limitadores y respuesta común con log.
-- [ ] Aplicar `throttle:api` al grupo autenticado.
-- [ ] Cuenta regresiva en login, recuperación e importación.
-- [ ] Pruebas CA-1 a CA-4.
+- [x] `config/seguridad.php` y variables en `.env.example`.
+- [x] Limitadores y respuesta común con log.
+- [x] Aplicar `throttle:api` al grupo autenticado.
+- [x] Cuenta regresiva en login y recuperación (la importación la incorpora con la spec 003).
+- [x] Pruebas CA-1 a CA-4.

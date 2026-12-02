@@ -42,11 +42,12 @@ export const tokenStore = {
 };
 
 export class ApiError extends Error {
-  constructor(status, message, errors = {}, data = {}) {
+  constructor(status, message, errors = {}, data = {}, retryAfter = 0) {
     super(message);
     this.status = status;
     this.errors = errors;
     this.data = data; // respuesta completa (p. ej. el 409 trae puede_reemplazar)
+    this.retryAfter = retryAfter; // segundos de espera tras un 429 (spec 004)
   }
 }
 
@@ -99,6 +100,7 @@ export async function api(path, { method = 'GET', body, params, signal } = {}) {
       data.message || 'Ocurrió un error inesperado. Intenta nuevamente.',
       data.errors || {},
       data,
+      Number(response.headers.get('Retry-After')) || Number(data.retry_after) || 0,
     );
   }
 

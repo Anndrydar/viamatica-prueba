@@ -49,13 +49,16 @@ return Application::configure(basePath: dirname(__DIR__))
             }
         });
 
+        // Respaldo: los limitadores de RateLimitServiceProvider ya responden con
+        // este mismo formato; esto cubre cualquier otro throttle (spec 004, RF-3).
         $exceptions->render(function (ThrottleRequestsException $e, Request $request) {
             if ($request->is('api/*')) {
-                return response()->json(
-                    ['message' => 'Demasiadas solicitudes. Intente nuevamente en unos minutos.'],
-                    429,
-                    $e->getHeaders()
-                );
+                $segundos = max(1, (int) ($e->getHeaders()['Retry-After'] ?? 60));
+
+                return response()->json([
+                    'message' => "Demasiadas solicitudes. Intenta nuevamente en {$segundos} segundos.",
+                    'retry_after' => $segundos,
+                ], 429, $e->getHeaders());
             }
         });
 

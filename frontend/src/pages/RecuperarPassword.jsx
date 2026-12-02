@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { authService } from '../services/authService';
 import { Alert, Button, Field } from '../components/ui';
 import { emailValido } from '../utils/validaciones';
+import { useCuentaRegresiva } from '../hooks/useCuentaRegresiva';
 
 export default function RecuperarPassword() {
   const [email, setEmail] = useState('');
@@ -10,6 +11,7 @@ export default function RecuperarPassword() {
   const [error, setError] = useState('');
   const [mensaje, setMensaje] = useState('');
   const [enviando, setEnviando] = useState(false);
+  const espera = useCuentaRegresiva();
 
   const enviar = async (e) => {
     e.preventDefault();
@@ -26,6 +28,7 @@ export default function RecuperarPassword() {
       const respuesta = await authService.solicitarRecuperacion(email.trim());
       setMensaje(respuesta.message);
     } catch (err) {
+      if (err.status === 429) espera.iniciar(err.retryAfter);
       setError(err.message);
     } finally {
       setEnviando(false);
@@ -59,8 +62,8 @@ export default function RecuperarPassword() {
                 error={errorCampo}
                 autoFocus
               />
-              <Button type="submit" loading={enviando} className="btn btn--primary btn--block">
-                Enviar enlace
+              <Button type="submit" loading={enviando} disabled={espera.activa} className="btn btn--primary btn--block">
+                {espera.activa ? `Podrás intentar en ${espera.segundos} s` : 'Enviar enlace'}
               </Button>
             </form>
           </>

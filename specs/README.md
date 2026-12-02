@@ -28,6 +28,6 @@ Cada funcionalidad nueva empieza aquí, **antes de escribir código**. La especi
 | [001](001-cierre-sesion-confirmacion/spec.md) | Cierre de sesión con confirmación | Revisión de la sustentación | Aprobada |
 | [002](002-tipo-de-usuario/spec.md) | Tipo de usuario para todos los usuarios | Revisión de la sustentación | Aprobada |
 | [003](003-carga-masiva-en-navegador/spec.md) | Carga masiva procesada en el navegador | Revisión de la sustentación | Aprobada |
-| [004](004-limite-de-solicitudes/spec.md) | Límite de solicitudes (rate limiting) | Revisión de la sustentación | Aprobada |
+| [004](004-limite-de-solicitudes/spec.md) | Límite de solicitudes (rate limiting) | Revisión de la sustentación | Implementada |
 | [005](005-sesiones-huerfanas/spec.md) | Recuperar el acceso con una sesión abierta | Incidente en la sustentación | Implementada |
 | [006](006-interfaces-intuitivas/spec.md) | Interfaces más intuitivas | Revisión de la sustentación | Aprobada |

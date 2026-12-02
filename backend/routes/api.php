@@ -10,21 +10,24 @@ use App\Http\Controllers\Api\RegistroController;
 use App\Http\Controllers\Api\UsuarioController;
 use Illuminate\Support\Facades\Route;
 
-// Rutas publicas (con limite de solicitudes)
+// Rutas publicas. Cada una con su limitador (spec 004, RateLimitServiceProvider).
 Route::post('/login', [AuthController::class, 'login'])
     ->middleware('throttle:login');
 
 Route::post('/registro', [RegistroController::class, 'store'])
-    ->middleware('throttle:10,1')
+    ->middleware('throttle:registro')
     ->name('registro');
 
-Route::middleware('throttle:recuperacion')->group(function () {
-    Route::post('/recuperar-password', [RecuperacionPasswordController::class, 'solicitar']);
-    Route::post('/restablecer-password', [RecuperacionPasswordController::class, 'restablecer']);
-});
+Route::post('/recuperar-password', [RecuperacionPasswordController::class, 'solicitar'])
+    ->middleware('throttle:recuperacion');
+
+Route::post('/restablecer-password', [RecuperacionPasswordController::class, 'restablecer'])
+    ->middleware('throttle:restablecer');
 
 // Rutas autenticadas: la autorizacion fina se resuelve con UsuarioPolicy.
-Route::middleware(['auth:sanctum', 'sesion.activa'])->group(function () {
+// throttle:api va despues de auth (limite por usuario) y antes de sesion.activa
+// (rechaza el abuso antes de abrir una transaccion en la base de datos).
+Route::middleware(['auth:sanctum', 'throttle:api', 'sesion.activa'])->group(function () {
 
     Route::post('/logout', [AuthController::class, 'logout']);
 
@@ -34,7 +37,7 @@ Route::middleware(['auth:sanctum', 'sesion.activa'])->group(function () {
     Route::get('/menu', [PerfilController::class, 'menu']);
 
     Route::post('/usuarios/importar', [ImportacionController::class, 'store'])
-        ->middleware('throttle:5,1');
+        ->middleware('throttle:importacion');
 
     Route::apiResource('usuarios', UsuarioController::class)
         ->parameters(['usuarios' => 'usuario']);

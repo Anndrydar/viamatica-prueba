@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useCuentaRegresiva } from '../hooks/useCuentaRegresiva';
 import { Alert, Button, ConfirmDialog, Field, PasswordField } from '../components/ui';
 import { formatearFechaHora } from '../utils/formato';
 
@@ -14,6 +15,8 @@ export default function Login() {
   const [enviando, setEnviando] = useState(false);
   // Spec 005: sesión abierta en otro lugar que el titular puede cerrar.
   const [sesionAbierta, setSesionAbierta] = useState(null);
+  // Spec 004: tras un 429 se espera antes de reintentar.
+  const espera = useCuentaRegresiva();
 
   const cambiar = (e) => {
     setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
@@ -32,6 +35,7 @@ export default function Login() {
         return;
       }
       // 401 credenciales, 423 bloqueada, 429 demasiados intentos.
+      if (err.status === 429) espera.iniciar(err.retryAfter);
       setError(err.message);
       setForm((f) => ({ ...f, password: '' }));
     } finally {
@@ -89,8 +93,13 @@ export default function Login() {
             onChange={cambiar}
             error={errores.password}
           />
-          <Button type="submit" loading={enviando && !sesionAbierta} className="btn btn--primary btn--block">
-            Ingresar
+          <Button
+            type="submit"
+            loading={enviando && !sesionAbierta}
+            disabled={espera.activa}
+            className="btn btn--primary btn--block"
+          >
+            {espera.activa ? `Podrás intentar en ${espera.segundos} s` : 'Ingresar'}
           </Button>
         </form>
 

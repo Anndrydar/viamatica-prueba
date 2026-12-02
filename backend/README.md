@@ -184,7 +184,7 @@ Códigos de login: `200` correcto, `401` credenciales incorrectas, `403` cuenta 
 | Contraseñas | Se almacenan con hash bcrypt (cast `hashed`). `UsuarioResource` nunca expone `password`. |
 | Autorización en el servidor | `UsuarioPolicy`, las FormRequests con `prohibitedIf` para los campos que el usuario común no puede tocar, y el middleware `admin`. El frontend solo oculta botones. |
 | Auditoría sin secretos | `AuditoriaService` registra la acción, el actor, el afectado, el resultado, la IP y la fecha. De los cambios guarda solo los **nombres** de los campos y enmascara `password(***)`. |
-| Fuerza bruta | Rate limit por login + IP (10/min) y por IP (30/min). Recuperación: 5/min. |
+| Límite de solicitudes | Política centralizada en `RateLimitServiceProvider` y `config/seguridad.php` (ajustable con `LIMITE_*` en `.env`). Login: 5/min por cuenta + IP y 20/min por IP. Recuperación: 3 cada 15 min por correo y 10/min por IP. Restablecer: 10/min por IP. Registro: 10/min. Importación: 20/min por usuario. Resto del API: 120/min por usuario o 60/min por IP. El 429 indica los segundos de espera (`retry_after` y `Retry-After`), y cada evento se registra en el log sin datos sensibles. Ver [spec 004](../specs/004-limite-de-solicitudes/spec.md). |
 | Inyección SQL | Consultas parametrizadas. `ordenar_por` usa una lista blanca. |
 
 ## 8. Base de datos y rendimiento
