@@ -30,5 +30,5 @@ Cada funcionalidad nueva empieza aquí, **antes de escribir código**. La especi
 | [003](003-carga-masiva-en-navegador/spec.md) | Carga masiva procesada en el navegador | Revisión de la sustentación | Implementada |
 | [004](004-limite-de-solicitudes/spec.md) | Límite de solicitudes (rate limiting) | Revisión de la sustentación | Implementada |
 | [005](005-sesiones-huerfanas/spec.md) | Recuperar el acceso con una sesión abierta | Incidente en la sustentación | Implementada |
-| [006](006-confirmaciones-crud-usuarios/spec.md) | Confirmaciones en el CRUD de usuarios | Revisión de la sustentación | Aprobada |
+| [006](006-confirmaciones-crud-usuarios/spec.md) | Confirmaciones en el CRUD de usuarios | Revisión de la sustentación | Implementada |
 | [007](007-activacion-sin-contrasenas-en-csv/spec.md) | Carga masiva sin contraseñas: activación por enlace | Revisión de seguridad de la spec 003 | Implementada |

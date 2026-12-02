@@ -157,7 +157,7 @@ export function Modal({ abierto, titulo, onClose, children, pie, ancho = 'md' })
   );
 }
 
-export function ConfirmDialog({ abierto, titulo, mensaje, textoConfirmar = 'Confirmar', peligro, cargando, onConfirm, onClose }) {
+export function ConfirmDialog({ abierto, titulo, mensaje, textoConfirmar = 'Confirmar', textoCancelar = 'Cancelar', peligro, cargando, onConfirm, onClose }) {
   return (
     <Modal
       abierto={abierto}
@@ -166,7 +166,7 @@ export function ConfirmDialog({ abierto, titulo, mensaje, textoConfirmar = 'Conf
       ancho="sm"
       pie={(
         <>
-          <Button variant="ghost" onClick={onClose} disabled={cargando}>Cancelar</Button>
+          <Button variant="ghost" onClick={onClose} disabled={cargando}>{textoCancelar}</Button>
           <Button variant={peligro ? 'danger' : 'primary'} onClick={onConfirm} loading={cargando}>
             {textoConfirmar}
           </Button>

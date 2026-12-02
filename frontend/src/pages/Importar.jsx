@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from '../components/Icon';
-import { Alert, Badge, Button, PageHeader } from '../components/ui';
+import { Alert, Badge, Button, ConfirmDialog, PageHeader } from '../components/ui';
 import { useImportacion } from '../hooks/useImportacion';
 import { generarCsv } from '../utils/csv';
 import { COLUMNAS } from '../utils/importacion';
@@ -105,6 +105,8 @@ export default function Importar() {
   const input = useRef(null);
   const [arrastrando, setArrastrando] = useState(false);
   const [soloProblemas, setSoloProblemas] = useState(false);
+  // Spec 006 (RF-8): confirmar antes de crear las cuentas.
+  const [confirmarCarga, setConfirmarCarga] = useState(false);
   const importacion = useImportacion();
   const { paso, analisis, progreso, resultado } = importacion;
 
@@ -217,7 +219,7 @@ export default function Importar() {
 
           <div className="card__footer form-actions">
             <Button variant="ghost" onClick={importacion.reiniciar}>Elegir otro archivo</Button>
-            <Button icon="upload" onClick={importacion.procesar} disabled={validas === 0}>
+            <Button icon="upload" onClick={() => setConfirmarCarga(true)} disabled={validas === 0}>
               {validas === 0 ? 'No hay filas listas' : `Crear ${validas} usuario${validas === 1 ? '' : 's'}`}
             </Button>
           </div>
@@ -273,6 +275,24 @@ export default function Importar() {
           </div>
         </section>
       )}
+      <ConfirmDialog
+        abierto={confirmarCarga}
+        titulo={`¿Crear ${validas} usuario${validas === 1 ? '' : 's'}?`}
+        mensaje={[
+          `Se crearán ${validas} cuenta${validas === 1 ? '' : 's'} de tipo Usuario a partir de ${importacion.archivo?.nombre ?? 'el archivo'}.`,
+          (analisis?.filas.length ?? 0) - validas > 0
+            ? `${(analisis?.filas.length ?? 0) - validas} fila${(analisis?.filas.length ?? 0) - validas === 1 ? '' : 's'} con errores o repetidas no se enviará${(analisis?.filas.length ?? 0) - validas === 1 ? '' : 'n'}.`
+            : '',
+          'Cada persona recibirá un correo para activar su cuenta y crear su contraseña.',
+        ].filter(Boolean).join(' ')}
+        textoConfirmar={`Sí, crear ${validas} usuario${validas === 1 ? '' : 's'}`}
+        textoCancelar="Volver a revisar"
+        onConfirm={() => {
+          setConfirmarCarga(false);
+          importacion.procesar();
+        }}
+        onClose={() => setConfirmarCarga(false)}
+      />
     </>
   );
 }
